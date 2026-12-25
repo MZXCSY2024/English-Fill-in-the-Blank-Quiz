@@ -1,0 +1,2710 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>B3 词汇自测与知识精讲（离线版）</title>
+  <!-- Inline PWA Manifest (Data URI, 零外部网络依赖) -->
+  <link rel="manifest" href="data:application/manifest+json,{&quot;name&quot;:&quot;B3词汇刷题与精讲&quot;,&quot;short_name&quot;:&quot;B3刷题&quot;,&quot;start_url&quot;:&quot;./index.html&quot;,&quot;display&quot;:&quot;standalone&quot;,&quot;background_color&quot;:&quot;%23f8fafc&quot;,&quot;theme_color&quot;:&quot;%232563eb&quot;}" />
+  <style>
+    /* =========================================
+       1. 设计系统与变量（浅色/深色自适应）
+    ========================================= */
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --success: #16a34a;
+      --success-soft: #f0fdf4;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --warning: #d97706;
+      --warning-soft: #fffbeb;
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+      --radius: 14px;
+      --radius-sm: 10px;
+      --nav-h: 64px;
+      --header-h: 56px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --surface: #1e293b;
+        --surface-2: #0f172a;
+        --text: #f1f5f9;
+        --text-muted: #94a3b8;
+        --border: #334155;
+        --primary: #3b82f6;
+        --primary-hover: #2563eb;
+        --primary-soft: rgba(59, 130, 246, 0.16);
+        --success: #22c55e;
+        --success-soft: rgba(34, 197, 94, 0.16);
+        --danger: #ef4444;
+        --danger-soft: rgba(239, 68, 68, 0.16);
+        --warning: #f59e0b;
+        --warning-soft: rgba(245, 158, 11, 0.16);
+        --code-bg: #020617;
+        --code-text: #e2e8f0;
+      }
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      line-height: 1.55;
+      overflow-x: hidden;
+    }
+
+    button, input { font-family: inherit; font-size: inherit; }
+    button { cursor: pointer; border: none; background: none; color: inherit; }
+
+    /* =========================================
+       2. 顶部栏与主容器
+    ========================================= */
+    .app-header {
+      position: sticky; top: 0; z-index: 40;
+      height: var(--header-h);
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .app-title {
+      font-weight: 700; font-size: 16px;
+      display: flex; align-items: center; gap: 8px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .badge-round {
+      font-size: 12px; font-weight: 600;
+      padding: 3px 9px; border-radius: 999px;
+      background: var(--primary-soft); color: var(--primary);
+      white-space: nowrap;
+    }
+    .save-dot {
+      font-size: 11px; color: var(--text-muted);
+      display: flex; align-items: center; gap: 5px;
+      white-space: nowrap;
+    }
+    .save-dot::before {
+      content: ""; width: 7px; height: 7px; border-radius: 50%;
+      background: var(--success); display: inline-block;
+    }
+    .save-dot.saving::before { background: var(--warning); }
+
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 14px 14px calc(var(--nav-h) + 88px);
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; animation: fadeIn 0.16s ease-out; }
+    @keyframes fadeIn { from { opacity: 0.4; } to { opacity: 1; } }
+
+    /* =========================================
+       3. 底部固定导航栏（3个独立标签页）
+    ========================================= */
+    .bottom-nav {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+      height: var(--nav-h);
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      padding-bottom: env(safe-area-inset-bottom, 0);
+    }
+    .nav-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px; font-size: 12px; font-weight: 500; color: var(--text-muted);
+      transition: color 0.15s;
+    }
+    .nav-btn .nav-icon { font-size: 18px; line-height: 1; }
+    .nav-btn.active { color: var(--primary); font-weight: 700; }
+
+    /* =========================================
+       4. 通用卡片、标签、按钮组件
+    ========================================= */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 12px;
+    }
+    .pill-row {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;
+    }
+    .pill {
+      padding: 6px 12px; border-radius: 999px;
+      font-size: 13px; font-weight: 500;
+      border: 1px solid var(--border);
+      background: var(--surface); color: var(--text-muted);
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .pill.active {
+      background: var(--primary); color: #fff; border-color: var(--primary);
+    }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 10px 14px; border-radius: var(--radius-sm);
+      font-size: 14px; font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface); color: var(--text);
+      transition: transform 0.08s, background 0.15s;
+      min-height: 42px;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-warning { background: var(--warning-soft); color: var(--warning); border-color: var(--warning); }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
+    .btn-success { background: var(--success-soft); color: var(--success); border-color: var(--success); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; min-height: 32px; }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 11px; font-weight: 700;
+      padding: 2px 8px; border-radius: 999px;
+      white-space: nowrap;
+    }
+    .badge-blue { background: var(--primary-soft); color: var(--primary); }
+    .badge-green { background: var(--success-soft); color: var(--success); }
+    .badge-red { background: var(--danger-soft); color: var(--danger); }
+    .badge-amber { background: var(--warning-soft); color: var(--warning); }
+    .badge-gray { background: var(--surface-2); color: var(--text-muted); border: 1px solid var(--border); }
+
+    /* =========================================
+       5. 标签页1：知识精讲清单
+    ========================================= */
+    .search-box {
+      width: 100%; padding: 11px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface); color: var(--text);
+      margin-bottom: 10px; outline: none;
+    }
+    .search-box:focus { border-color: var(--primary); }
+    .kp-toolbar {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 8px; margin-bottom: 12px;
+    }
+    .unit-accordion {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+    .unit-header {
+      width: 100%; padding: 14px 16px;
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--surface-2);
+      font-weight: 700; font-size: 15px; text-align: left;
+      border-bottom: 1px solid transparent;
+    }
+    .unit-accordion.open .unit-header { border-bottom-color: var(--border); }
+    .unit-body { display: none; padding: 10px 12px; }
+    .unit-accordion.open .unit-body { display: block; }
+
+    .kp-item {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px; margin-bottom: 10px;
+      background: var(--surface);
+    }
+    .kp-item:last-child { margin-bottom: 0; }
+    .kp-item.mastered { opacity: 0.72; border-color: var(--success); }
+    .kp-head {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+      margin-bottom: 6px;
+    }
+    .kp-title { font-weight: 700; font-size: 14px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .kp-check {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 12px; color: var(--text-muted);
+      padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border);
+      white-space: nowrap; flex-shrink: 0; cursor: pointer;
+    }
+    .kp-check input { margin: 0; accent-color: var(--success); }
+    .kp-section { font-size: 13px; margin: 6px 0; }
+    .kp-tip {
+      font-size: 13px; padding: 8px 10px; border-radius: 8px;
+      background: var(--warning-soft); color: var(--text);
+      border-left: 3px solid var(--warning);
+      margin: 8px 0;
+    }
+    .code-block {
+      background: var(--code-bg);
+      color: var(--code-text);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      margin-top: 8px;
+    }
+
+    /* =========================================
+       6. 标签页2：极简刷题页面
+    ========================================= */
+    .quiz-meta {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+      margin-bottom: 12px;
+    }
+    .quiz-nav-compact {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .quiz-qnum {
+      font-size: 13px; font-weight: 700; color: var(--text-muted);
+      min-width: 48px; text-align: center;
+    }
+    .btn-mini {
+      width: 28px; height: 28px;
+      padding: 0; min-height: 28px;
+      border-radius: 8px;
+      font-size: 16px; line-height: 1;
+    }
+    .btn-mini:disabled { opacity: 0.35; cursor: not-allowed; }
+    .quiz-stem {
+      font-size: 17px; font-weight: 600; line-height: 1.6;
+      margin: 10px 0 16px;
+    }
+    .options-list { display: flex; flex-direction: column; gap: 10px; }
+    .opt-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 13px 14px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+      transition: border-color 0.12s, background 0.12s;
+      user-select: none;
+    }
+    .opt-row:hover { border-color: var(--primary); }
+    .opt-row.selected {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .opt-row.correct {
+      border-color: var(--success);
+      background: var(--success-soft);
+    }
+    .opt-row.wrong {
+      border-color: var(--danger);
+      background: var(--danger-soft);
+    }
+    .opt-key {
+      width: 28px; height: 28px; border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 13px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-2); flex-shrink: 0;
+    }
+    .opt-row.selected .opt-key {
+      background: var(--primary); color: #fff; border-color: var(--primary);
+    }
+    .opt-row.correct .opt-key {
+      background: var(--success); color: #fff; border-color: var(--success);
+    }
+    .opt-row.wrong .opt-key {
+      background: var(--danger); color: #fff; border-color: var(--danger);
+    }
+    .opt-text { font-size: 15px; flex: 1; word-break: break-word; }
+
+    /* 新增：英文下方的逐行中文翻译样式（提交/看解析前隐藏） */
+    .stem-zh {
+      margin-top: 8px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.5;
+      display: none;
+    }
+    .stem-zh.show { display: block; }
+    .opt-content { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+    .opt-zh {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-top: 3px;
+      line-height: 1.4;
+      display: none;
+    }
+    .opt-zh.show { display: block; }
+
+    .explain-box {
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      display: none;
+    }
+    .explain-box.show { display: block; animation: fadeIn 0.15s ease-out; }
+    .explain-title {
+      font-weight: 700;
+      font-size: 14px;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .explain-text {
+      font-size: 14.5px;
+      line-height: 1.75;
+      color: var(--text);
+      letter-spacing: 0.01em;
+    }
+    .exp-main {
+      font-size: 14.5px;
+      font-weight: 600;
+      line-height: 1.65;
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+    .exp-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+    }
+    .exp-item {
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--text-muted);
+      padding-left: 12px;
+      position: relative;
+    }
+    .exp-item::before {
+      content: "•";
+      position: absolute;
+      left: 0;
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    .quiz-action-bar {
+      position: fixed; left: 0; right: 0; bottom: var(--nav-h); z-index: 45;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 8px 12px;
+      box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.06);
+    }
+    .quiz-action-inner {
+      max-width: 820px; margin: 0 auto;
+      display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px;
+    }
+    .quiz-action-inner.hidden { display: none; }
+    .quiz-action-inner .btn {
+      width: 100%;
+      padding: 10px 10px;
+      font-size: 13.5px;
+      white-space: nowrap;
+    }
+    /* =========================================
+       7. 标签页3：控制与进度
+    ========================================= */
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+      margin-bottom: 12px;
+    }
+    @media (min-width: 560px) {
+      .stats-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px; text-align: center;
+    }
+    .stat-val { font-size: 24px; font-weight: 800; line-height: 1.2; }
+    .stat-lbl { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+    .sheet-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+      gap: 7px;
+      margin-top: 10px;
+    }
+    .sheet-cell {
+      height: 36px; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700;
+      border: 1.5px solid var(--border);
+      background: var(--surface-2); color: var(--text-muted);
+    }
+    .sheet-cell.mastered {
+      background: var(--success-soft); color: var(--success); border-color: var(--success);
+    }
+    .sheet-cell.wrong {
+      background: var(--danger-soft); color: var(--danger); border-color: var(--danger);
+    }
+    .sheet-cell.current {
+      box-shadow: 0 0 0 2.5px var(--primary);
+      border-color: var(--primary);
+    }
+
+    .hard-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .hard-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border); background: var(--surface-2);
+    }
+    .hard-item.pinned { border-color: var(--danger); background: var(--danger-soft); }
+    .hard-text { font-size: 13px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .data-btn-grid {
+      display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px;
+    }
+    @media (min-width: 520px) {
+      .data-btn-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    /* =========================================
+       8. 弹窗与提示 Toast
+    ========================================= */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 100;
+      background: rgba(15, 23, 42, 0.55);
+      display: none; align-items: center; justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      max-width: 400px; width: 100%;
+      padding: 20px; box-shadow: var(--shadow-md);
+    }
+    .modal-title { font-size: 17px; font-weight: 700; margin-bottom: 8px; }
+    .modal-desc { font-size: 14px; color: var(--text-muted); margin-bottom: 16px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+    .toast {
+      position: fixed; top: 68px; left: 50%; transform: translateX(-50%);
+      z-index: 120; padding: 9px 16px; border-radius: 999px;
+      background: #0f172a; color: #fff; font-size: 13px; font-weight: 600;
+      box-shadow: var(--shadow-md);
+      opacity: 0; pointer-events: none; transition: opacity 0.2s;
+      max-width: 90vw; text-align: center;
+    }
+    .toast.show { opacity: 1; }
+
+    /* =========================================
+       9. 标签页4：刷单词模块 & 题目划词加入
+    ========================================= */
+    .vocab-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 18px;
+      text-align: center;
+      min-height: 220px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 12px;
+      transition: transform 0.12s, border-color 0.15s;
+    }
+    .vocab-card:active { transform: scale(0.99); }
+    .vocab-word {
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      word-break: break-word;
+    }
+    .vocab-meta {
+      margin-top: 8px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .vocab-answer {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px dashed var(--border);
+      width: 100%;
+      display: none;
+    }
+    .vocab-card.flipped .vocab-answer { display: block; }
+    .vocab-zh { font-size: 17px; font-weight: 700; color: var(--primary); margin-bottom: 8px; }
+    .vocab-example { font-size: 13.5px; color: var(--text-muted); line-height: 1.55; }
+    .vocab-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .vocab-list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      margin-bottom: 8px;
+    }
+    .vocab-list-word { font-weight: 700; font-size: 14px; }
+    .vocab-list-zh { font-size: 12.5px; color: var(--text-muted); }
+
+    /* 题干/选项内可点击单词 */
+    .word-token {
+      border-radius: 4px;
+      padding: 0 1px;
+      cursor: pointer;
+      transition: background 0.12s, color 0.12s;
+    }
+    .word-token:hover { background: var(--primary-soft); color: var(--primary); }
+    .word-token.in-vocab {
+      background: var(--warning-soft);
+      color: var(--warning);
+      font-weight: 700;
+    }
+
+    /* 单词气泡浮层 */
+    .word-popover {
+      position: fixed;
+      z-index: 150;
+      width: 240px;
+      max-width: calc(100vw - 24px);
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      box-shadow: var(--shadow-md);
+      display: none;
+    }
+    .word-popover.show { display: block; animation: fadeIn 0.12s ease-out; }
+    .wp-word { font-size: 16px; font-weight: 800; color: var(--text); margin-bottom: 4px; }
+    .wp-zh { font-size: 13px; color: var(--text-muted); margin-bottom: 10px; line-height: 1.45; }
+    .wp-actions { display: flex; gap: 6px; justify-content: flex-end; }
+
+    /* 双向输入背词区 */
+    .srs-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .srs-stat {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 6px;
+      text-align: center;
+    }
+    .srs-stat-val { font-size: 18px; font-weight: 800; color: var(--primary); }
+    .srs-stat-lbl { font-size: 11px; color: var(--text-muted); }
+
+    .srs-quiz-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 20px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 12px;
+      min-height: calc(100vh - var(--header-h) - var(--nav-h) - 44px);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .srs-prompt {
+      font-size: 38px;
+      font-weight: 800;
+      text-align: center;
+      margin: 28px 0 22px;
+      word-break: break-word;
+      line-height: 1.35;
+      letter-spacing: -0.02em;
+    }
+    .srs-prompt.zh-mode { font-size: 26px; font-weight: 700; }
+    .srs-input-row {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .srs-input {
+      width: 100%;
+      padding: 13px 14px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 16px;
+      outline: none;
+    }
+    .srs-input:focus { border-color: var(--primary); background: var(--surface); }
+    .srs-feedback {
+      margin-top: 18px;
+      padding: 16px;
+      border-radius: var(--radius-sm);
+      font-size: 15.5px;
+      line-height: 1.6;
+      display: none;
+    }
+    .srs-feedback.show { display: block; }
+    .srs-feedback.ok { background: var(--success-soft); border: 1px solid var(--success); }
+    .srs-feedback.err { background: var(--danger-soft); border: 1px solid var(--danger); }
+    .srs-streak {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    .srs-streak .badge {
+      font-size: 13px;
+      padding: 5px 12px;
+    }
+    #srsRecallActions .btn,
+    #srsNextActions .btn {
+      min-height: 54px;
+      font-size: 16.5px;
+      border-radius: 12px;
+    }
+    #srsDirBadge, #srsUnitBadge, #srsTaskTypeBadge {
+      font-size: 12.5px;
+      padding: 4px 10px;
+    }
+    #srsQueueLabel { font-size: 13.5px !important; }
+    .srs-detail-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <!-- 顶部状态栏 -->
+  <header class="app-header">
+    <div class="app-title">
+      <span>B3 词汇自测与精讲</span>
+      <span class="badge-round" id="headerRoundBadge">第 1 轮</span>
+    </div>
+    <div class="save-dot" id="saveStatus">已自动保存</div>
+  </header>
+
+  <main class="container">
+    <!-- ========== 标签页 1：知识精讲清单 ========== -->
+    <section id="tab-knowledge" class="tab-panel">
+      <div class="card">
+        <input type="search" id="kpSearch" class="search-box" placeholder="搜索知识点、单词、短语或解析…" />
+        <div class="kp-toolbar">
+          <div class="pill-row" style="margin-bottom:0;" id="kpFilterPills">
+            <button class="pill active" data-kp-filter="all">全部</button>
+            <button class="pill" data-kp-filter="high">高频</button>
+            <button class="pill" data-kp-filter="unmastered">未掌握</button>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-sm" id="kpExpandAll">全部展开</button>
+            <button class="btn btn-sm" id="kpCollapseAll">全部收起</button>
+          </div>
+        </div>
+      </div>
+      <div id="kpContainer"></div>
+    </section>
+
+    <!-- ========== 标签页 2：刷题页面（极简专注） ========== -->
+    <section id="tab-quiz" class="tab-panel active">
+      <div class="card" id="quizCard">
+        <div class="quiz-meta">
+          <span class="badge badge-blue" id="qUnitBadge">B3U1</span>
+          <span class="badge badge-gray" id="qTypeBadge">单选</span>
+          <span class="badge badge-red" id="qErrorBadge" style="display:none;">曾错 0 次</span>
+          <span class="badge badge-gray" id="qStatusBadge">未做</span>
+          <div class="quiz-nav-compact">
+            <button class="btn btn-sm btn-mini" id="btnPrev" title="上一题">‹</button>
+            <span class="quiz-qnum" id="qNumLabel">1 / 80</span>
+            <button class="btn btn-sm btn-mini" id="btnNext" title="下一题">›</button>
+          </div>
+        </div>
+        <div class="quiz-stem" id="qStem">加载中…</div>
+        <div class="stem-zh" id="qStemZh"></div>
+        <div class="options-list" id="qOptions"></div>
+        <div class="explain-box" id="qExplain">
+          <div class="explain-title" id="qExplainTitle"></div>
+          <div class="explain-text" id="qExplainText"></div>
+        </div>
+      </div>
+
+      <div class="card" id="quizEmptyCard" style="display:none; text-align:center; padding:32px 16px;">
+        <div style="font-size:28px; margin-bottom:8px;">🎉</div>
+        <div style="font-weight:700; font-size:16px; margin-bottom:6px;">本轮题目已全部完成！</div>
+        <div style="font-size:13px; color:var(--text-muted); margin-bottom:14px;">你可以前往「控制与进度」查看统计、重刷错题或切换单元。</div>
+        <button class="btn btn-primary" id="btnBackToControl">前往控制与进度</button>
+      </div>
+    </section>
+
+    <!-- ========== 标签页 4：双向主动回忆刷词器（极简满屏） ========== -->
+    <section id="tab-vocab" class="tab-panel">
+      <!-- 主动回想答题卡片（占满屏幕） -->
+      <div class="srs-quiz-card" id="srsQuizCard">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <span class="badge badge-blue" id="srsDirBadge">英译汉</span>
+            <span class="badge badge-gray" id="srsUnitBadge">B3U1</span>
+            <span class="badge badge-amber" id="srsTaskTypeBadge">第 1 组</span>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <span style="font-size:13.5px; color:var(--text-muted);" id="srsQueueLabel">待练 0</span>
+            <button class="btn btn-sm" id="btnSrsInfo">词条详情</button>
+          </div>
+        </div>
+
+        <div style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+          <div class="srs-prompt" id="srsPrompt">加载中…</div>
+          <div class="srs-streak" id="srsStreakRow"></div>
+          <div class="srs-feedback" id="srsFeedback"></div>
+        </div>
+
+        <!-- 回想自评操作区 -->
+        <div>
+          <div id="srsRecallActions" style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:20px;">
+            <button class="btn btn-danger" id="btnSrsForgot">忘记了</button>
+            <button class="btn btn-success" id="btnSrsKnow">认识</button>
+          </div>
+
+          <!-- 显示答案后的二次确认与下一步操作区 -->
+          <div id="srsNextActions" style="display:none; grid-template-columns:1fr 1.6fr; gap:12px; margin-top:14px;">
+            <button class="btn btn-warning" id="btnSrsStillForgot">忘了</button>
+            <button class="btn btn-primary" id="btnSrsNext">下一个词 →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 查看全部单词 / 我的生词本 / 手动添加（仅在对应筛选下展示） -->
+      <div class="card" id="vocabListCard" style="display:none;">
+        <div style="font-weight:700; font-size:14px; margin-bottom:8px;" id="vocabListTitle">全部单词预览</div>
+        <input type="search" id="vocabSearchInput" class="search-box" placeholder="搜索英文单词、中文释义或单元…" />
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+          <input type="text" id="customWordInput" class="search-box" style="margin-bottom:0; flex:1 1 140px;" placeholder="输入英文单词或短语" />
+          <input type="text" id="customZhInput" class="search-box" style="margin-bottom:0; flex:1 1 140px;" placeholder="中文释义（必填，用于互译）" />
+          <button class="btn btn-primary" id="btnAddCustomWord">加入</button>
+        </div>
+        <div style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">提示：在「刷题」页面点击任意英文单词会弹出释义气泡，点击确认后才加入生词本。</div>
+        <div id="vocabListContainer"></div>
+      </div>
+    </section>
+
+    <!-- ========== 标签页 3：控制与进度 ========== -->
+    <section id="tab-control" class="tab-panel">
+      <!-- 刷词器控制与统计（从原单词本顶部移入） -->
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <div style="font-weight:700; font-size:15px;">刷词器 · 每 10 个一组</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-sm btn-warning" id="btnQuickReview">快速复习</button>
+            <button class="btn btn-sm" id="btnResetVocabGroup">重刷本组</button>
+          </div>
+        </div>
+        <div class="srs-stats">
+          <div class="srs-stat"><div class="srs-stat-val" id="srsTotalWords">0</div><div class="srs-stat-lbl">总词数</div></div>
+          <div class="srs-stat"><div class="srs-stat-val" id="srsMasteredAll">0</div><div class="srs-stat-lbl">已掌握</div></div>
+          <div class="srs-stat"><div class="srs-stat-val" id="srsHardCount">0</div><div class="srs-stat-lbl">错题/待复习</div></div>
+          <div class="srs-stat"><div class="srs-stat-val" id="srsTodayAcc">0%</div><div class="srs-stat-lbl">正确率</div></div>
+          <div class="srs-stat"><div class="srs-stat-val" id="srsEn2ZhMastered">0</div><div class="srs-stat-lbl">英译汉掌握</div></div>
+          <div class="srs-stat"><div class="srs-stat-val" id="srsZh2EnMastered">0</div><div class="srs-stat-lbl">汉译英掌握</div></div>
+        </div>
+        <div class="pill-row" id="vocabFilterPills" style="margin-bottom:10px;">
+          <button class="pill active" data-vf="group">分组刷词</button>
+          <button class="pill" data-vf="review">快速复习</button>
+          <button class="pill" data-vf="all">查看全部单词</button>
+          <button class="pill" data-vf="custom">我的生词本</button>
+        </div>
+        <div id="vocabGroupBar" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span style="font-size:12.5px; color:var(--text-muted);">选择分组：</span>
+          <select id="vocabGroupSelect" class="search-box" style="margin-bottom:0; width:auto; flex:1 1 160px; padding:7px 10px;"></select>
+          <button class="btn btn-sm" id="btnPrevGroup">上一组</button>
+          <button class="btn btn-sm btn-primary" id="btnNextGroup">下一组</button>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-val" id="statTotal">80</div>
+          <div class="stat-lbl">总题数</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" style="color:var(--success);" id="statMastered">0</div>
+          <div class="stat-lbl">已掌握</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" style="color:var(--danger);" id="statWrong">0</div>
+          <div class="stat-lbl">待重刷/错题</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" style="color:var(--primary);" id="statAcc">0%</div>
+          <div class="stat-lbl">当前正确率</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-weight:700; font-size:14px; margin-bottom:8px;">题型与队列筛选</div>
+        <div class="pill-row" id="modeFilterPills">
+          <button class="pill active" data-mode="all">全部</button>
+          <button class="pill" data-mode="single">单选</button>
+          <button class="pill" data-mode="retry">错题重刷</button>
+        </div>
+        <div style="font-weight:700; font-size:14px; margin-bottom:8px;">单元筛选</div>
+        <div class="pill-row" id="unitFilterPills" style="margin-bottom:0;">
+          <button class="pill active" data-unit="ALL">全部单元</button>
+          <button class="pill" data-unit="B3U1">B3U1</button>
+          <button class="pill" data-unit="B3U2">B3U2</button>
+          <button class="pill" data-unit="B3U4">B3U4</button>
+          <button class="pill" data-unit="B3U5">B3U5</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+          <div style="font-weight:700; font-size:15px;">答题卡导航（共 <span id="sheetCount">80</span> 题）</div>
+          <div style="font-size:11px; color:var(--text-muted); display:flex; gap:8px;">
+            <span>⬜未做</span><span style="color:var(--success);">🟩已掌握</span><span style="color:var(--danger);">🟥曾错</span><span style="color:var(--primary);">🟦当前</span>
+          </div>
+        </div>
+        <div class="sheet-grid" id="sheetGrid"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div style="font-weight:700; font-size:15px;">易错题复习模块（<span id="hardCount">0</span>）</div>
+          <button class="btn btn-warning btn-sm" id="btnReviewHard">一键优先复习易错题</button>
+        </div>
+        <div class="hard-list" id="hardList">
+          <div style="font-size:13px; color:var(--text-muted); padding:8px 0;">暂无错题记录，继续保持！</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-weight:700; font-size:15px; margin-bottom:4px;">进度保存与数据管理</div>
+        <div style="font-size:12px; color:var(--text-muted);">优先使用 IndexedDB 存储（localStorage 兜底），支持离线导出/导入。</div>
+        <div class="data-btn-grid">
+          <button class="btn" id="btnExportJson">导出进度存档 (.json)</button>
+          <button class="btn" id="btnImportJson">导入进度存档 (.json)</button>
+          <button class="btn" id="btnBindFolder" style="display:none;">绑定本地文件夹自动存档</button>
+          <button class="btn" id="btnExportTxt">导出文本摘要 (.txt)</button>
+          <button class="btn btn-danger" id="btnResetAll">清空重来</button>
+        </div>
+        <input type="file" id="importFileInput" accept=".json,application/json" style="display:none;" />
+      </div>
+    </section>
+  </main>
+
+  <!-- 刷题页底部固定操作栏 -->
+  <div class="quiz-action-bar" id="quizActionBar">
+    <div class="quiz-action-inner">
+      <button class="btn btn-warning" id="btnDontKnow">不会</button>
+      <button class="btn btn-primary" id="btnSubmit">提交</button>
+    </div>
+  </div>
+  <!-- 底部独立标签页导航 -->
+  <nav class="bottom-nav">
+    <button class="nav-btn" data-tab="knowledge">
+      <span class="nav-icon">📖</span><span>知识精讲</span>
+    </button>
+    <button class="nav-btn active" data-tab="quiz">
+      <span class="nav-icon">✍️</span><span>刷题</span>
+    </button>
+    <button class="nav-btn" data-tab="vocab">
+      <span class="nav-icon">🗂️</span><span>刷词器</span>
+    </button>
+    <button class="nav-btn" data-tab="control">
+      <span class="nav-icon">📊</span><span>控制与进度</span>
+    </button>
+  </nav>
+
+  <!-- 确认弹窗 -->
+  <div class="modal-backdrop" id="confirmModal">
+    <div class="modal-card">
+      <div class="modal-title" id="modalTitle">确认操作</div>
+      <div class="modal-desc" id="modalDesc">确定要执行此操作吗？</div>
+      <div class="modal-actions">
+        <button class="btn" id="modalCancel">取消</button>
+        <button class="btn btn-danger" id="modalConfirm">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 单词气泡浮层（点击题干单词显示释义并确认加入生词本） -->
+  <div class="word-popover" id="wordPopover">
+    <div class="wp-word" id="wpWord"></div>
+    <div class="wp-zh" id="wpZh"></div>
+    <div class="wp-actions">
+      <button class="btn btn-sm" id="wpClose">关闭</button>
+      <button class="btn btn-sm btn-primary" id="wpConfirm">确认加入生词本</button>
+    </div>
+  </div>
+
+  <!-- 单词详情静态信息弹窗 -->
+  <div class="modal-backdrop" id="wordInfoModal">
+    <div class="modal-card" style="max-width:460px;">
+      <div class="modal-title" id="wiTitle">单词详情</div>
+      <div class="srs-detail-grid" id="wiBody"></div>
+      <div class="modal-actions" style="margin-top:14px;">
+        <button class="btn btn-primary" id="wiClose">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    /* =====================================================================
+       一、80道完整题库（B3U1, B3U2, B3U4, B3U5，每单元20题，附中文解析）
+    ===================================================================== */
+    const QUESTIONS = [
+      // B3U1 (1-20)
+      { id: "B3U1-1", unit: "B3U1", num: 1, stem: "Have you heard the ________ news about the earthquake there?", options: ["appalled", "appalling", "appealed", "appealing"], answer: 1, exp: "appalling 意为“令人震惊的、骇人听闻的”，修饰物（news）；appalled 修饰人，表示“感到震惊的”；appealing 意为“有吸引力的”。" },
+      { id: "B3U1-2", unit: "B3U1", num: 2, stem: "When she got on the stage to start the speech, she was so nervous and her mind went completely ________.", options: ["blank", "black", "bracket", "blanket"], answer: 0, exp: "go blank 为固定搭配，意为“（头脑）一片空白”。black 黑色；bracket 括号；blanket 毯子。" },
+      { id: "B3U1-3", unit: "B3U1", num: 3, stem: "BBC gave the story extensive ________ in the evening news.", options: ["average", "coverage", "spreading", "sprawling"], answer: 1, exp: "coverage 意为“新闻报道”，extensive coverage 表示“广泛报道”。average 平均；spreading 传播；sprawling 蔓延的。" },
+      { id: "B3U1-4", unit: "B3U1", num: 4, stem: "There are so many ________ in the dormitory, so I have to study in the library in the weekend.", options: ["destructions", "distinctions", "distributions", "distractions"], answer: 3, exp: "distraction 意为“使人分心的事物”。destruction 破坏；distinction 区别；distribution 分配。" },
+      { id: "B3U1-5", unit: "B3U1", num: 5, stem: "Many people think it necessary to ________ the new law strictly.", options: ["endow", "engage", "enforce", "endeavor"], answer: 2, exp: "enforce the law 意为“执法、严格执行法律”。endow 赋予；engage 参与/雇佣；endeavor 努力。" },
+      { id: "B3U1-6", unit: "B3U1", num: 6, stem: "The spokesman had to ________ some tricky questions from the reporters at the press conference.", options: ["file", "fill", "field", "filter"], answer: 2, exp: "field 作动词时意为“应付、回答（棘手问题）”。file 归档；fill 填满；filter 过滤。" },
+      { id: "B3U1-7", unit: "B3U1", num: 7, stem: "For quite a few days the police found it difficult to ________ the body.", options: ["classify", "identify", "justify", "specify"], answer: 1, exp: "identify 意为“确认、识别（身份）”。classify 分类；justify 证明合理；specify 具体说明。" },
+      { id: "B3U1-8", unit: "B3U1", num: 8, stem: "I made her cry but it was not ________.", options: ["irrational", "intentional", "instructional", "instrumental"], answer: 1, exp: "intentional 意为“故意的、有意的”。irrational 不理智的；instructional 教学的；instrumental 起重要作用的。" },
+      { id: "B3U1-9", unit: "B3U1", num: 9, stem: "Her ________ attempts to interview the president turned out to be fruitless.", options: ["instant", "persistent", "consultant", "resistant"], answer: 1, exp: "persistent 意为“坚持不懈的、反复的”。instant 立即的；consultant 顾问；resistant 抵抗的。" },
+      { id: "B3U1-10", unit: "B3U1", num: 10, stem: "Crimes are on the increase in the densely-________ urban areas.", options: ["popular", "populated", "popularized", "populous"], answer: 1, exp: "densely-populated 为常见复合形容词，意为“人口稠密的”。popular 受欢迎的；populous 人口众多的（不与 densely 连用）。" },
+      { id: "B3U1-11", unit: "B3U1", num: 11, stem: "Our dean was one of the earliest ________ of the educational reform, but later he changed his idea and was strongly against it.", options: ["prophets", "protests", "protagonists", "protectionists"], answer: 2, exp: "protagonist 意为“倡导者、支持者、主角”。prophet 先知；protest 抗议；protectionist 保护主义者。" },
+      { id: "B3U1-12", unit: "B3U1", num: 12, stem: "The family picture was put in a ________ position on the desk.", options: ["promotional", "component", "prompt", "prominent"], answer: 3, exp: "prominent 意为“显眼的、突出的”。promotional 促销的；component 组成部分；prompt 迅速的。" },
+      { id: "B3U1-13", unit: "B3U1", num: 13, stem: "This amount of the salary increase, even not so much, is not to be ________ at.", options: ["snatched", "sniffed", "sneezed", "sneaked"], answer: 1, exp: "not to be sniffed at 为习语，意为“不容小觑、不可轻视”。snatch 抢夺；sneeze 打喷嚏；sneak 潜行。" },
+      { id: "B3U1-14", unit: "B3U1", num: 14, stem: "Please remain ________ and report any unattended luggage to the authorities.", options: ["alarming", "alert", "warning", "detective"], answer: 1, exp: "remain alert 意为“保持警惕”。alarming 令人惊恐的；warning 警告的；detective 侦探的。" },
+      { id: "B3U1-15", unit: "B3U1", num: 15, stem: "She felt a sudden ________ to scream at the sight of a snake.", options: ["urge", "urgent", "urgency", "emergency"], answer: 0, exp: "a sudden urge to do sth. 意为“突然有一种做某事的冲动”，此处需用可数名词 urge。urgent 形容词；urgency 紧迫性；emergency 紧急情况。" },
+      { id: "B3U1-16", unit: "B3U1", num: 16, stem: "In spite of the difficulties we always managed to ________ back.", options: ["brace", "bounce", "bound", "brand"], answer: 1, exp: "bounce back 为固定短语，意为“（受挫后）振作起来、恢复元气”。" },
+      { id: "B3U1-17", unit: "B3U1", num: 17, stem: "If unemployment continues to rise, social stability may be ________.", options: ["dangerous", "perilous", "endangered", "desperate"], answer: 2, exp: "be endangered 为被动语态，意为“受到危及、濒临危险”。dangerous/perilous 表示“危险的”（主语是带来危险的事物）。" },
+      { id: "B3U1-18", unit: "B3U1", num: 18, stem: "People have to ________ noise pollution in big cities.", options: ["live on", "live with", "live for", "live out"], answer: 1, exp: "live with 意为“忍受、接受（不愉快的事实）”。live on 靠……为生；live for 为……而活；live out 实现。" },
+      { id: "B3U1-19", unit: "B3U1", num: 19, stem: "It ________ to save money while you can.", options: ["makes sense", "gets sense", "takes sense", "does sense"], answer: 0, exp: "make sense 固定搭配，意为“有道理、明智、说得通”。" },
+      { id: "B3U1-20", unit: "B3U1", num: 20, stem: "I just want to ________ on the couch for a few minutes before writing the report.", options: ["stress out", "spray out", "spread out", "stretch out"], answer: 3, exp: "stretch out 意为“伸展四肢躺下、舒展身体”。stress out 压力大；spread out 铺开。" },
+
+      // B3U2 (1-20)
+      { id: "B3U2-1", unit: "B3U2", num: 1, stem: "The article ________ the problems of diseases connected with malnutrition.", options: ["adapts", "addresses", "adheres", "adopts"], answer: 1, exp: "address a problem 意为“探讨、解决、处理问题”。adapt 适应；adhere 坚持；adopt 采纳。" },
+      { id: "B3U2-2", unit: "B3U2", num: 2, stem: "He is really a caring and ________ man.", options: ["comparative", "compassionate", "compatible", "competitive"], answer: 1, exp: "compassionate 意为“有同情心的、仁慈的”，与 caring 并列。comparative 比较的；compatible 兼容的；competitive 有竞争力的。" },
+      { id: "B3U2-3", unit: "B3U2", num: 3, stem: "Did you hear the ________ of breaking glass behind you?", options: ["clash", "crack", "crash", "crush"], answer: 2, exp: "crash 意为“哗啦声、撞击声”，常指玻璃破碎或重物坠落的巨响。clash 冲突；crack 裂缝声；crush 压碎。" },
+      { id: "B3U2-4", unit: "B3U2", num: 4, stem: "Jack has become a top ________ in a computer firm.", options: ["execute", "execution", "executioner", "executive"], answer: 3, exp: "executive 作名词意为“高管、行政主管”。execute 执行（动词）；execution 处决/执行；executioner 刽子手。" },
+      { id: "B3U2-5", unit: "B3U2", num: 5, stem: "I’m quite angry at the ________ that I would have lied to you.", options: ["implication", "implementation", "reference", "reflection"], answer: 0, exp: "implication 意为“暗示、含意”，后面接 that 同位语从句。implementation 实施；reference 参考；reflection 反思。" },
+      { id: "B3U2-6", unit: "B3U2", num: 6, stem: "We have to take special care of the ________ traffic in that small town.", options: ["coming", "oncoming", "ongoing", "outgoing"], answer: 1, exp: "oncoming traffic 意为“迎面而来的车辆”。ongoing 进行中的；outgoing 外向的。" },
+      { id: "B3U2-7", unit: "B3U2", num: 7, stem: "The novel was written from the ________ of a poor child.", options: ["inspectives", "perspective", "prospective", "respective"], answer: 1, exp: "from the perspective of 意为“从……的视角/角度”。prospective 预期的；respective 各自的。" },
+      { id: "B3U2-8", unit: "B3U2", num: 8, stem: "They think their lives are filled with too many ________ tasks.", options: ["immeaningful", "meaningless", "nonmeaningful", "unmeaningful"], answer: 1, exp: "meaningless 是唯一规范的否定形式，意为“无意义的”。" },
+      { id: "B3U2-9", unit: "B3U2", num: 9, stem: "I don’t think they should ________ too deeply into your personal affairs.", options: ["probe", "prompt", "prolong", "pursue"], answer: 0, exp: "probe into 意为“深究、探查、打探”。prompt 促使；prolong 延长；pursue 追求。" },
+      { id: "B3U2-10", unit: "B3U2", num: 10, stem: "Brian was ________ by the army because of his bad eyesight.", options: ["projected", "prohibited", "rejected", "refuted"], answer: 2, exp: "be rejected by 意为“被……拒绝接收”。project 投射；prohibit 禁止；refute 反驳。" },
+      { id: "B3U2-11", unit: "B3U2", num: 11, stem: "A good teacher should know how to ________ students to succeed.", options: ["speculate", "stimulate", "substitute", "sustain"], answer: 1, exp: "stimulate sb. to do sth. 意为“激励/刺激某人做某事”。speculate 推测；substitute 替代；sustain 维持。" },
+      { id: "B3U2-12", unit: "B3U2", num: 12, stem: "As a senior at college, he decided to ________ international law.", options: ["sparkle with", "specialize in", "specify about", "speculate on"], answer: 1, exp: "specialize in 意为“专攻、专门研究”。" },
+      { id: "B3U2-13", unit: "B3U2", num: 13, stem: "The stranger ________ a package into Tom’s hand and ran away.", options: ["thrilled", "thrived", "threw", "thrust"], answer: 3, exp: "thrust sth. into sb.’s hand 意为“把某物塞进某人手里”。thrill 使激动；thrive 繁荣。" },
+      { id: "B3U2-14", unit: "B3U2", num: 14, stem: "He just laughed and ________ my suggestion as unrealistic.", options: ["dismayed", "dismissed", "displayed", "disposed"], answer: 1, exp: "dismiss... as... 意为“把……当作（不切实际而）不予理会、驳回”。dismay 使沮丧；display 展示；dispose 处理。" },
+      { id: "B3U2-15", unit: "B3U2", num: 15, stem: "Airlines have been advised to stock the planes with gloves and face masks ________ an emergency.", options: ["in honor of", "in case of", "in consideration of", "in terms of"], answer: 1, exp: "in case of 意为“以防万一、如果发生”。in honor of 为纪念；in consideration of 考虑到；in terms of 就……而言。" },
+      { id: "B3U2-16", unit: "B3U2", num: 16, stem: "Safety regulations were not strictly obeyed in the factory, so this tragedy didn’t happen ________.", options: ["by accident", "by contrast", "by definition", "by turns"], answer: 0, exp: "by accident 意为“偶然地、意外地”。by contrast 相比之下；by definition 根据定义；by turns 轮流。" },
+      { id: "B3U2-17", unit: "B3U2", num: 17, stem: "The President’s health care proposals would not ________ any greater burden on the state’s finances.", options: ["comment", "concentrate", "elaborate", "impose"], answer: 3, exp: "impose a burden on 意为“给……强加负担”。comment 评论；concentrate 集中；elaborate 详述。" },
+      { id: "B3U2-18", unit: "B3U2", num: 18, stem: "Her intelligence more than ________ for her lack of experience.", options: ["compensates", "compromises", "subsidizes", "substitutes"], answer: 0, exp: "compensate for 意为“弥补、补偿”。compromise 妥协；subsidize 补贴；substitute 替代（与 for 搭配时表示用A替B）。" },
+      { id: "B3U2-19", unit: "B3U2", num: 19, stem: "The growth of the company has bucked the recessionary ________ in the industry.", options: ["currency", "tendency", "tide", "trend"], answer: 3, exp: "recessionary trend 意为“衰退趋势”。buck the trend 为固定搭配，意为“逆势而上”。" },
+      { id: "B3U2-20", unit: "B3U2", num: 20, stem: "Dynamics is a ________ that can’t be mastered without extensive practice.", options: ["discharge", "discourse", "disciple", "discipline"], answer: 3, exp: "discipline 此处意为“学科”。discharge 排放；discourse 话语；disciple 门徒。" },
+
+      // B3U4 (1-20)
+      { id: "B3U4-1", unit: "B3U4", num: 1, stem: "When he left school, he ________ to go to college and study for a degree, rather than getting a job straight away.", options: ["opted", "elected", "would rather", "selected"], answer: 0, exp: "opt to do sth. 意为“选择做某事”。would rather 后接动词原形不加 to；elect 选举；select 挑选（直接接名词）。" },
+      { id: "B3U4-2", unit: "B3U4", num: 2, stem: "Easter eggs ________ the renewal of life.", options: ["characterize", "symbolize", "analyze", "realize"], answer: 1, exp: "symbolize 意为“象征”。characterize 描绘特征；analyze 分析；realize 意识到/实现。" },
+      { id: "B3U4-3", unit: "B3U4", num: 3, stem: "None of our food products contain any ________ flavoring or colouring.", options: ["false", "man-made", "artificial", "fake"], answer: 2, exp: "artificial flavoring/colouring 意为“人工香精/色素”。false 虚假的；fake 假冒的。" },
+      { id: "B3U4-4", unit: "B3U4", num: 4, stem: "Expressions dealing with the nose are widely used to ________ to human weakness: fury, pride, contempt and revenge.", options: ["infer", "transfer", "differ", "refer"], answer: 3, exp: "refer to 意为“指代、涉及、提到”。infer 推断；transfer 转移；differ 不同。" },
+      { id: "B3U4-5", unit: "B3U4", num: 5, stem: "They decided to ________ the partnership.", options: ["break down", "break out", "break up", "break through"], answer: 2, exp: "break up 意为“终止、解散（关系/合伙）”。break down 出故障/崩溃；break out 爆发；break through 突破。" },
+      { id: "B3U4-6", unit: "B3U4", num: 6, stem: "Words cannot ________ how delighted I was.", options: ["convey", "carry", "speak", "mean"], answer: 0, exp: "convey 意为“表达、传达（情感或想法）”。" },
+      { id: "B3U4-7", unit: "B3U4", num: 7, stem: "His public statements have always ________ to those of his sons.", options: ["compared", "contrasted", "contradicted", "different"], answer: 1, exp: "contrast to/with 意为“与……形成对照/反差”。contradict 为及物动词，不加 to。" },
+      { id: "B3U4-8", unit: "B3U4", num: 8, stem: "The parcel was sent to the wrong ________.", options: ["destination", "determination", "depression", "descend"], answer: 0, exp: "destination 意为“目的地”。determination 决心；depression 沮丧/萧条；descend 下降（动词）。" },
+      { id: "B3U4-9", unit: "B3U4", num: 9, stem: "Who will be his main ________ in the presidential election?", options: ["enemy", "voter", "rival", "competitor"], answer: 2, exp: "rival 意为“（政治/比赛中的）主要竞争对手”。competitor 多指商业或体育竞争者。" },
+      { id: "B3U4-10", unit: "B3U4", num: 10, stem: "If your actions ________ others to dream more, learn more, do more and become more, you are a leader.", options: ["make", "force", "motivate", "inspire"], answer: 3, exp: "inspire sb. to do sth. 意为“鼓舞、激励某人做某事”（名言句式）。" },
+      { id: "B3U4-11", unit: "B3U4", num: 11, stem: "In the years following the real estate implosion, foreign purchases have been one of the few bright spots in an otherwise ________ market.", options: ["dark", "gloomy", "grooming", "depression"], answer: 1, exp: "gloomy market 意为“低迷、暗淡的市场”。与 bright spots 形成对比。" },
+      { id: "B3U4-12", unit: "B3U4", num: 12, stem: "What a(n) ________ there is in a renowned name!", options: ["charming", "attraction", "appealing", "fascination"], answer: 3, exp: "fascination 意为“魅力、吸引力”，此处强调名气带来的强烈魔力，且符合名词词性要求。" },
+      { id: "B3U4-13", unit: "B3U4", num: 13, stem: "He hopes that by traveling to places not often visited by artists, he can in some small way ________ the issues at stake.", options: ["pay attention to", "draw attention to", "catch eyes to", "move attention to"], answer: 1, exp: "draw attention to 意为“引起（公众）对……的注意”。pay attention to 意为“（自己）注意”。" },
+      { id: "B3U4-14", unit: "B3U4", num: 14, stem: "No agreement was reached in the discussion between the two parties, ________ either side refused to soften their position.", options: ["when", "while", "unless", "even though"], answer: 1, exp: "while 在此处引导让步/对比关系，意为“因为/虽然，在……情况下”。" },
+      { id: "B3U4-15", unit: "B3U4", num: 15, stem: "Only when I reached thirties, ________.", options: ["I realized that reading can’t be neglected", "I realized that reading can’t neglect", "did I realize that reading can’t be neglected", "did I realize that reading can’t neglect"], answer: 2, exp: "Only + 状语从句置于句首时，主句需用部分倒装（did I realize）；且 reading 与 neglect 为被动关系，需用 can’t be neglected。" },
+      { id: "B3U4-16", unit: "B3U4", num: 16, stem: "The standings now which we will reveal in a minute inevitably ________ Buffett's reaction after the bet's first year, 2008.", options: ["bring to mind", "keep in mind", "have in mind", "make up our mind"], answer: 0, exp: "bring to mind 意为“使想起、唤起记忆”。keep in mind 牢记；make up one's mind 下定决心。" },
+      { id: "B3U4-17", unit: "B3U4", num: 17, stem: "Tom felt himself being drawn towards Mary’s ________ personality.", options: ["excited", "vibrating", "energetic", "vibrant"], answer: 3, exp: "vibrant personality 意为“充满活力、热情洋溢的性格”。" },
+      { id: "B3U4-18", unit: "B3U4", num: 18, stem: "________ great was the force of explosion that all the windows were broken.", options: ["Such", "So", "What", "How"], answer: 1, exp: "So + adj. + be + 主语 + that... 为部分倒装结构，修饰形容词 great 用 So。" },
+      { id: "B3U4-19", unit: "B3U4", num: 19, stem: "Our ________ system allows strong security, increased capacity and saves the company money.", options: ["internal", "spiral", "rival", "vertical"], answer: 0, exp: "internal system 意为“内部系统”。spiral 螺旋的；vertical 垂直的。" },
+      { id: "B3U4-20", unit: "B3U4", num: 20, stem: "What does the word “feminist” ________ for you?", options: ["bring up", "catch up", "conjure up", "wake up"], answer: 2, exp: "conjure up 意为“在脑海中浮现、唤起（联想或画面）”。bring up 抚养/提出；catch up 赶上。" },
+
+      // B3U5 (1-20)
+      { id: "B3U5-1", unit: "B3U5", num: 1, stem: "Bing said that Google's success today was not ________ linked to the company's culture, but simply spun out of the fact that it became successful in web search before its rivals.", options: ["impressively", "remarkably", "excessively", "tangibly"], answer: 3, exp: "tangibly 意为“切实地、明显地”。impressively 令人印象深刻地；excessively 过度地。" },
+      { id: "B3U5-2", unit: "B3U5", num: 2, stem: "No meals are served in these houses, but generally public eating places ________ them.", options: ["adjacent", "adjoin", "joint", "junction"], answer: 1, exp: "此处缺少谓语动词，adjoin 为动词，意为“紧邻、毗连”。adjacent 为形容词（需配 be adjacent to）。" },
+      { id: "B3U5-3", unit: "B3U5", num: 3, stem: "Habits acquired in youth—notably smoking and drinking—may increase the risk of ________ diseases in a person’s later life.", options: ["consecutive", "chronic", "chronological", "cyclical"], answer: 1, exp: "chronic diseases 意为“慢性病”。consecutive 连续的；chronological 按时间顺序的；cyclical 周期性的。" },
+      { id: "B3U5-4", unit: "B3U5", num: 4, stem: "All the people in the stadium cheered up when they saw hundreds of colorful balloons ________ slowly into the sky.", options: ["ascending", "elevating", "escalating", "lingering"], answer: 0, exp: "ascend 意为“上升、升高”（不及物动词）。elevate 提升/举起（及物）；escalate 逐步升级；linger 徘徊。" },
+      { id: "B3U5-5", unit: "B3U5", num: 5, stem: "A magazine in England found that ________ tap water from the Thames River tasted better than several leading brands of bottled water that were 400 times more expensive.", options: ["plain", "ordinary", "normal", "common"], answer: 0, exp: "plain tap water 意为“普通的、未加工的白开水/自来水”。" },
+      { id: "B3U5-6", unit: "B3U5", num: 6, stem: "She accused them of leaking ________ information about her private life.", options: ["confident", "confidential", "private", "close"], answer: 1, exp: "confidential information 意为“机密信息”。confident 自信的。" },
+      { id: "B3U5-7", unit: "B3U5", num: 7, stem: "Wit without ________ is a sword in the hand of a fool.", options: ["discrimination", "sense", "description", "discretion"], answer: 3, exp: "discretion 意为“谨慎、审慎判断力”。整句意为“没有审慎判断力的机智就像愚人手中的剑”。" },
+      { id: "B3U5-8", unit: "B3U5", num: 8, stem: "Banking has become increasingly ________ due to the introduction of computerized systems.", options: ["impersonal", "neutral", "objective", "impartial"], answer: 0, exp: "impersonal 意为“没有人情味的、非人格化的”，符合电脑系统替代人工后的语境。" },
+      { id: "B3U5-9", unit: "B3U5", num: 9, stem: "Please contact the Malvern Hills Conservators to book a place so that we can ________ you by phone if the event is cancelled.", options: ["alert", "remind", "notify", "notice"], answer: 2, exp: "notify sb. by phone 意为“通过电话正式通知某人”。remind 提醒；notice 注意到。" },
+      { id: "B3U5-10", unit: "B3U5", num: 10, stem: "For 40 years the actress has captivated the world with her ________ looks.", options: ["radiate", "radiant", "radial", "gleaming"], answer: 1, exp: "radiant looks 意为“光彩照人的容貌”。radiate 为动词；radial 放射状的。" },
+      { id: "B3U5-11", unit: "B3U5", num: 11, stem: "Native people were allowed to ________ some sense of their traditional culture and religion.", options: ["retain", "refrain", "restrain", "remain"], answer: 0, exp: "retain 意为“保留、保持”（及物动词）。refrain 克制（常与 from 连用）；restrain 抑制；remain 依然（不及物）。" },
+      { id: "B3U5-12", unit: "B3U5", num: 12, stem: "The Americans came from behind to ________ victory by a mere eight seconds in the 400m relay race.", options: ["stretch", "squeeze", "seize", "snatch"], answer: 3, exp: "snatch victory 意为“险胜、夺得胜利”（常用于反超情境）。" },
+      { id: "B3U5-13", unit: "B3U5", num: 13, stem: "We use e-commerce to market or ________ our products or services.", options: ["transact", "transfer", "translate", "transport"], answer: 0, exp: "transact 意为“交易、办理业务”。transfer 转移；translate 翻译；transport 运输。" },
+      { id: "B3U5-14", unit: "B3U5", num: 14, stem: "Saudi Arabia, ________ some other Gulf oil states, is concerned to avoid any repetition of the two oil price shocks of the 1970s.", options: ["in opposition to", "in comparison with", "in company with", "in accordance with"], answer: 2, exp: "in company with 意为“与……一起、同……一道”。" },
+      { id: "B3U5-15", unit: "B3U5", num: 15, stem: "Ecuador provides a perfect introduction to South America; it's a continent ________.", options: ["in miniature", "in comparison", "in addition", "in advance"], answer: 0, exp: "in miniature 意为“微缩版、小规模地”。整句指厄瓜多尔是南美大陆的缩影。" },
+      { id: "B3U5-16", unit: "B3U5", num: 16, stem: "In getting a job or advancing in one, the ability to read and comprehend ________ can mean the difference between success and failure.", options: ["quickly", "leisurely", "roughly", "decidedly"], answer: 0, exp: "read and comprehend quickly 意为“快速阅读和理解”。leisurely 悠闲地；roughly 大致地。" },
+      { id: "B3U5-17", unit: "B3U5", num: 17, stem: "The cheque ________ to the floor like a bird with a broken wing.", options: ["fled", "fluctuated", "fluttered", "flew"], answer: 2, exp: "flutter 意为“飘落、轻颤着飞舞”，形象描绘支票像折翼鸟儿一样飘落到地板上。" },
+      { id: "B3U5-18", unit: "B3U5", num: 18, stem: "Welcome to our theatre to experience a journey of ________ about the past together.", options: ["reminiscence", "reflection", "resemblance", "residence"], answer: 0, exp: "reminiscence 意为“回忆、追忆往事”。resemblance 相似；residence 住所。" },
+      { id: "B3U5-19", unit: "B3U5", num: 19, stem: "Poor educational performance is related to emotional ________.", options: ["distraction", "dismiss", "disturbance", "dominance"], answer: 2, exp: "emotional disturbance 意为“情绪困扰/失调”。dominance 支配地位。" },
+      { id: "B3U5-20", unit: "B3U5", num: 20, stem: "We can see the dust ________ floating in the sunlight clearly.", options: ["particles", "elements", "items", "atoms"], answer: 0, exp: "dust particles 意为“尘埃颗粒”。elements 元素；atoms 原子。" }
+    ];
+
+    /* =====================================================================
+       一（附）、80道题的题干与选项逐条中文翻译映射（点解析后紧跟英文下方显示）
+    ===================================================================== */
+    const TRANSLATIONS = {
+      "B3U1-1": { zh: "你听说那里关于地震的骇人消息了吗？", optZh: ["感到震惊的（修饰人）", "令人震惊的、骇人听闻的（修饰物）", "呼吁/吸引（过去分词）", "有吸引力的、动人的"] },
+      "B3U1-2": { zh: "当她走上台开始演讲时，紧张得大脑一片空白。", optZh: ["空白的（go blank 一片空白）", "黑色的", "括号", "毯子"] },
+      "B3U1-3": { zh: "BBC 在晚间新闻中对这件事进行了广泛报道。", optZh: ["平均", "新闻报道、覆盖面", "传播", "杂乱蔓延的"] },
+      "B3U1-4": { zh: "宿舍里让人分心的事太多了，所以我周末只能去图书馆学习。", optZh: ["破坏", "区别", "分配", "干扰、使人分心的事物"] },
+      "B3U1-5": { zh: "许多人认为有必要严格执行新法律。", optZh: ["赋予", "从事/雇佣", "实施、严格执行", "努力"] },
+      "B3U1-6": { zh: "发言人在新闻发布会上不得不应付记者提出的一些刁钻问题。", optZh: ["归档", "填满", "应付、巧妙回答（提问）", "过滤"] },
+      "B3U1-7": { zh: "好几天来，警方都很难确认这具遗体的身份。", optZh: ["分类", "辨认、确认身份", "证明……正当", "具体说明"] },
+      "B3U1-8": { zh: "我把她弄哭了，但那不是故意的。", optZh: ["不理智的", "故意的、有意的", "指导性的", "起重要作用的"] },
+      "B3U1-9": { zh: "她坚持不懈地想采访总统，结果却徒劳无功。", optZh: ["立即的", "坚持不懈的、反复的", "顾问", "抵抗的"] },
+      "B3U1-10": { zh: "在人口稠密的城市地区，犯罪率正在上升。", optZh: ["受欢迎的", "人口居住的（densely-populated 人口稠密的）", "普及的", "人口众多的（不与densely连用）"] },
+      "B3U1-11": { zh: "我们院长曾是教育改革最早的支持者之一，但后来改变想法并强烈反对。", optZh: ["先知", "抗议", "倡导者、支持者、主角", "贸易保护主义者"] },
+      "B3U1-12": { zh: "全家福被摆放在书桌上显眼的位置。", optZh: ["促销的", "组成部分", "迅速的", "显眼的、突出的"] },
+      "B3U1-13": { zh: "这点涨薪幅度虽然不算多，但也不可小觑。", optZh: ["抢夺", "嗤之以鼻、轻视（not to be sniffed at）", "打喷嚏", "潜行"] },
+      "B3U1-14": { zh: "请保持警惕，发现无人看管的行李请向有关部门报告。", optZh: ["令人惊恐的", "警惕的、警觉的", "警告的", "侦探的"] },
+      "B3U1-15": { zh: "看到蛇时，她突然有一种想尖叫的冲动。", optZh: ["冲动、强烈的欲望（名词）", "紧急的（形容词）", "紧迫性", "紧急情况"] },
+      "B3U1-16": { zh: "尽管困难重重，我们总能设法振作起来。", optZh: ["支撑", "回弹、恢复元气（bounce back）", "跳跃/界限", "打烙印"] },
+      "B3U1-17": { zh: "如果失业率继续上升，社会稳定可能会受到危及。", optZh: ["危险的", "极度危险的", "受到危及的、濒危的", "绝望的"] },
+      "B3U1-18": { zh: "大城市里的人们不得不忍受噪音污染。", optZh: ["靠……为生", "忍受、接受（不愉快的事实）", "为……而活", "实现"] },
+      "B3U1-19": { zh: "趁着能存钱的时候存钱是有道理的。", optZh: ["有道理、明智（固定搭配）", "搭配错误", "搭配错误", "搭配错误"] },
+      "B3U1-20": { zh: "写报告前，我只想在沙发上伸展四肢躺几分钟。", optZh: ["压力大", "喷出", "铺开", "伸展四肢躺下、舒展身体"] },
+
+      "B3U2-1": { zh: "这篇文章探讨了与营养不良相关的疾病问题。", optZh: ["适应/改编", "探讨、解决、处理", "坚持/粘附", "采纳/收养"] },
+      "B3U2-2": { zh: "他真是一个有爱心且富有同情心的人。", optZh: ["比较的", "有同情心的、仁慈的", "兼容的", "有竞争力的"] },
+      "B3U2-3": { zh: "你听到身后玻璃碎裂的哗啦巨响了吗？", optZh: ["冲突声", "裂缝声/噼啪声", "哗啦声、撞击巨响", "压碎"] },
+      "B3U2-4": { zh: "杰克已成为一家计算机公司的顶级高管。", optZh: ["执行（动词）", "执行/处决", "刽子手", "高管、行政主管"] },
+      "B3U2-5": { zh: "我对你暗示我曾对你撒谎这件事感到非常生气。", optZh: ["暗示、含意", "实施", "参考/提及", "反思"] },
+      "B3U2-6": { zh: "在那个小镇，我们必须特别留意迎面而来的车辆。", optZh: ["到来的", "迎面而来的", "进行中的", "外向的"] },
+      "B3U2-7": { zh: "这部小说是从一个贫苦孩子的视角写成的。", optZh: ["拼写错误", "视角、角度", "预期的", "各自的"] },
+      "B3U2-8": { zh: "他们认为自己的生活充斥着太多无意义的任务。", optZh: ["错误构词", "无意义的", "错误构词", "错误构词"] },
+      "B3U2-9": { zh: "我认为他们不应该过度打探你的私事。", optZh: ["深究、探查、打探", "促使", "延长", "追求"] },
+      "B3U2-10": { zh: "布莱恩因为视力不好被军队拒绝接收了。", optZh: ["投射", "禁止", "拒绝接收、淘汰", "反驳"] },
+      "B3U2-11": { zh: "好老师应该知道如何激励学生取得成功。", optZh: ["推测", "激励、刺激", "替代", "维持"] },
+      "B3U2-12": { zh: "作为大四学生，他决定专攻国际法。", optZh: ["闪耀着", "专攻、专门研究", "搭配错误", "推测"] },
+      "B3U2-13": { zh: "陌生人把一个包裹塞进汤姆手里就跑开了。", optZh: ["使激动", "繁荣", "扔", "猛塞、推入"] },
+      "B3U2-14": { zh: "他只是笑了笑，认为我的建议不切实际而不予理会。", optZh: ["使沮丧", "驳回、不予理会", "展示", "处理"] },
+      "B3U2-15": { zh: "航空公司被建议在飞机上备好手套和口罩，以防紧急情况。", optZh: ["为纪念", "以防万一", "考虑到", "就……而言"] },
+      "B3U2-16": { zh: "工厂没有严格遵守安全规定，所以这场悲剧并非偶然发生。", optZh: ["偶然地、意外地", "相比之下", "根据定义", "轮流"] },
+      "B3U2-17": { zh: "总统的医保提案不会给国家财政强加更大的负担。", optZh: ["评论", "集中", "详述", "强加、施加（负担）"] },
+      "B3U2-18": { zh: "她的才智完全弥补了经验的不足。", optZh: ["弥补、补偿", "妥协", "补贴", "替代"] },
+      "B3U2-19": { zh: "该公司的增长逆转了行业内的衰退趋势。", optZh: ["货币", "倾向", "潮汐", "趋势、潮流"] },
+      "B3U2-20": { zh: "动力学是一门没有大量练习就无法掌握的学科。", optZh: ["排放", "话语", "门徒", "学科"] },
+
+      "B3U4-1": { zh: "毕业后，他选择上大学攻读学位，而不是马上找工作。", optZh: ["选择做某事（opt to do）", "选举", "宁愿（后接动词原形）", "挑选（直接接名词）"] },
+      "B3U4-2": { zh: "复活节彩蛋象征着生命的更新。", optZh: ["描绘特征", "象征", "分析", "意识到/实现"] },
+      "B3U4-3": { zh: "我们的食品均不含任何人工香精或色素。", optZh: ["虚假的", "人造的", "人工的（香精/色素）", "假冒的"] },
+      "B3U4-4": { zh: "与鼻子有关的表达被广泛用来指代人类的弱点：愤怒、骄傲、轻蔑和复仇。", optZh: ["推断", "转移", "不同", "指代、涉及、提到"] },
+      "B3U4-5": { zh: "他们决定解散合伙关系。", optZh: ["出故障/崩溃", "爆发", "终止、解散（关系/合伙）", "突破"] },
+      "B3U4-6": { zh: "言语无法表达我当时有多高兴。", optZh: ["表达、传达（情感/想法）", "携带", "说", "意思是"] },
+      "B3U4-7": { zh: "他的公开声明一直与他儿子的说法形成反差。", optZh: ["比较", "形成对照/反差（contrast to）", "反驳（及物动词，不加to）", "不同的（形容词）"] },
+      "B3U4-8": { zh: "包裹被寄到了错误的目的地。", optZh: ["目的地", "决心", "沮丧/萧条", "下降（动词）"] },
+      "B3U4-9": { zh: "谁会是他总统大选中的主要竞争对手？", optZh: ["敌人", "选民", "主要竞争对手（政治/比赛）", "竞争者（多指商业/体育）"] },
+      "B3U4-10": { zh: "如果你的行动能鼓舞他人梦想更多、学得更多、做得更多并成为更好的自己，你就是领导者。", optZh: ["使", "强迫", "激励", "鼓舞、激励（名言句式）"] },
+      "B3U4-11": { zh: "房地产泡沫破裂后的几年里，海外购房成了原本低迷市场中为数不多的亮点之一。", optZh: ["黑暗的", "低迷的、暗淡的", "梳洗/培养", "萧条（名词）"] },
+      "B3U4-12": { zh: "一个著名的名字竟有如此大的魅力！", optZh: ["迷人的（形容词）", "吸引力", "有吸引力的（形容词）", "魅力、魔力（名词）"] },
+      "B3U4-13": { zh: "他希望通过去艺术家不常去的地方旅行，在某种程度上引起人们对相关问题的注意。", optZh: ["（自己）注意", "引起（公众）对……的注意", "搭配错误", "搭配错误"] },
+      "B3U4-14": { zh: "双方讨论未能达成协议，因为/而双方都拒绝软化立场。", optZh: ["当……时", "而/在……情况下（对比/让步）", "除非", "尽管"] },
+      "B3U4-15": { zh: "直到三十多岁，我才意识到阅读不能被忽视。", optZh: ["未倒装", "未倒装且语态错误", "部分倒装 + 被动语态（正确）", "部分倒装但语态错误"] },
+      "B3U4-16": { zh: "我们马上公布的当前排名，不可避免地使人想起巴菲特在赌局第一年（2008年）后的反应。", optZh: ["使想起、唤起记忆", "牢记", "心里想着", "下定决心"] },
+      "B3U4-17": { zh: "汤姆觉得自己被玛丽充满活力的性格所吸引。", optZh: ["兴奋的", "振动的", "精力充沛的", "充满活力的、热情洋溢的"] },
+      "B3U4-18": { zh: "爆炸的威力如此之大，以至于所有窗户都被震碎了。", optZh: ["修饰名词短语", "修饰形容词（So+adj.+be+主语+that）", "感叹词", "感叹词"] },
+      "B3U4-19": { zh: "我们的内部系统兼具高安全性、扩容能力，还能为公司省钱。", optZh: ["内部的", "螺旋的", "竞争的", "垂直的"] },
+      "B3U4-20": { zh: "“女权主义者”这个词会在你脑海中唤起什么联想？", optZh: ["抚养/提出", "赶上", "浮现、唤起（联想或画面）", "唤醒"] },
+
+      "B3U5-1": { zh: "Bing 说谷歌今天的成功并非切实地与公司文化挂钩，而只是源于它在网页搜索上比对手更早成功。", optZh: ["令人印象深刻地", "显著地", "过度地", "切实地、明显地"] },
+      "B3U5-2": { zh: "这些房子不提供餐食，但通常紧邻公共餐饮场所。", optZh: ["邻近的（形容词）", "紧邻、毗连（动词）", "联合的/关节", "交汇处"] },
+      "B3U5-3": { zh: "年轻时养成的习惯——尤其是吸烟和饮酒——可能增加晚年患慢性病的风险。", optZh: ["连续的", "慢性的", "按时间顺序的", "周期性的"] },
+      "B3U5-4": { zh: "看到数百只彩色气球缓缓升入天空，体育场里的所有人都欢呼起来。", optZh: ["上升、升高（不及物）", "抬高/提升（及物）", "逐步升级", "徘徊"] },
+      "B3U5-5": { zh: "英国一家杂志发现，普通的泰晤士河自来水比几个价格高出 400 倍的知名瓶装水品牌味道更好。", optZh: ["普通的、未加工的", "普通的", "正常的", "常见的"] },
+      "B3U5-6": { zh: "她指责他们泄露了关于她私生活的机密信息。", optZh: ["自信的", "机密的", "私人的", "亲密的"] },
+      "B3U5-7": { zh: "没有审慎判断力的机智就像愚人手中的剑。", optZh: ["辨别力/歧视", "感觉/理智", "描述", "谨慎、审慎判断力"] },
+      "B3U5-8": { zh: "由于计算机系统的引入，银行业变得越来越缺乏人情味。", optZh: ["没有人情味的、非人格化的", "中立的", "客观的", "公正的"] },
+      "B3U5-9": { zh: "请联系莫尔文山保护机构预订席位，以便活动取消时我们能电话通知你。", optZh: ["警报", "提醒", "正式通知", "注意到"] },
+      "B3U5-10": { zh: "40 年来，这位女演员用她光彩照人的容貌迷住了全世界。", optZh: ["辐射（动词）", "光彩照人的", "放射状的", "闪光的"] },
+      "B3U5-11": { zh: "原住民被允许保留一部分传统文化和宗教认同。", optZh: ["保留、保持（及物）", "克制", "抑制", "依然（不及物）"] },
+      "B3U5-12": { zh: "在 400 米接力赛中，美国队后来居上，仅以 8 秒优势险胜。", optZh: ["伸展", "挤", "抓住", "险胜、夺得（胜利）"] },
+      "B3U5-13": { zh: "我们使用电子商务来推广或交易我们的产品或服务。", optZh: ["交易、办理业务", "转移", "翻译", "运输"] },
+      "B3U5-14": { zh: "沙特阿拉伯与其他一些海湾产油国一道，担心重蹈 20 世纪 70 年代两次石油危机的覆辙。", optZh: ["反对", "与……相比", "与……一起、同……一道", "依照"] },
+      "B3U5-15": { zh: "厄瓜多尔是了解南美的绝佳窗口；它是南美大陆的微缩版。", optZh: ["微缩版、小规模地", "相比之下", "此外", "提前"] },
+      "B3U5-16": { zh: "在求职或晋升中，快速阅读和理解的能力可能决定成败。", optZh: ["快速地", "悠闲地", "大致地", "明确地"] },
+      "B3U5-17": { zh: "支票像一只折翼的鸟儿一样飘落到地板上。", optZh: ["逃跑", "波动", "飘落、轻颤着飞舞", "飞"] },
+      "B3U5-18": { zh: "欢迎来到我们的剧院，共同体验一段追忆往事的旅程。", optZh: ["回忆、追忆往事", "反思", "相似", "住所"] },
+      "B3U5-19": { zh: "学习成绩差与情绪困扰有关。", optZh: ["分心", "解雇", "困扰、失调", "支配地位"] },
+      "B3U5-20": { zh: "我们可以清楚地看到漂浮在阳光中的尘埃颗粒。", optZh: ["颗粒、微粒", "元素", "项目", "原子"] }
+    };
+
+    /* =====================================================================
+       二、知识精讲清单数据（B3U1, B3U2, B3U4, B3U5）
+    ===================================================================== */
+    const KNOWLEDGE_UNITS = [
+      {
+        unit: "B3U1",
+        title: "B3U1 Experiencing a Changing World",
+        items: [
+          { id: "kp-u1-1", high: true, title: "-ing 与 -ed 形容词辨析 (appalling / appalled)", core: "-ing 形容词表示“令人……的”，修饰事或物（如 appalling news）；-ed 形容词表示“感到……的”，修饰人或人的情绪。", tip: "切勿混淆修饰对象。题干中修饰 news（消息），必须用 appalling。", example: "appalling news (令人震惊的消息)\nI was appalled by the news. (我被这消息震惊了)" },
+          { id: "kp-u1-2", high: true, title: "高频熟词僻义与固定搭配 (field / bounce back / live with)", core: "field 作动词意为“应付、巧妙回答（提问）”；bounce back 指“受挫后振作起来、恢复元气”；live with 指“忍受不愉快的现实”。", tip: "field 在新闻发布会语境中常作动词，不表示“田野”。", example: "field tricky questions (应付刁钻问题)\ngo blank (大脑一片空白)\nnot to be sniffed at (不容小觑)\nmake sense (有道理/明智)\nstretch out (伸展四肢躺下)" }
+        ]
+      },
+      {
+        unit: "B3U2",
+        title: "B3U2 Conflicting Ideas in Higher Education",
+        items: [
+          { id: "kp-u2-1", high: true, title: "高频动词与介词搭配 (address / specialize in / compensate for)", core: "address a problem = 处理/探讨问题；specialize in = 专攻/主修；compensate for = 弥补/补偿；impose a burden on = 给……强加负担。", tip: "注意 substitute for 表示“用 A 替代 B”，而 compensate for 表示“弥补不足”。", example: "address the problems (探讨/解决问题)\nspecialize in international law (专攻国际法)\ncompensate for lack of experience (弥补经验不足)\nin case of an emergency (以防万一)\nby accident (偶然地)" },
+          { id: "kp-u2-2", high: false, title: "形近词与派生词辨析 (implication / perspective / meaningless)", core: "implication 指“暗示、含意”；perspective 指“视角、观点”；meaningless 是“无意义的”唯一规范否定形式。", tip: "不要被 immeaningful / nonmeaningful / unmeaningful 等伪派生词迷惑。", example: "from the perspective of... (从……的视角)\ndismiss... as... (把……当作不切实际而驳回)\nprobe into (深究、探查)" }
+        ]
+      },
+      {
+        unit: "B3U4",
+        title: "B3U4 Art Inspirations",
+        items: [
+          { id: "kp-u4-1", high: true, title: "重点倒装句型 (Only when... / So + adj. + be...)", core: "Only + 状语从句置于句首时，主句必须使用部分倒装（助动词/情态动词提前）；So + adj. + be + 主语 + that... 也需部分倒装。", tip: "Only when I reached thirties, did I realize that reading can't be neglected. 还要注意 reading 与 neglect 是被动关系。", example: "Only when..., did I realize... (部分倒装)\nSo great was the force that... (部分倒装)" },
+          { id: "kp-u4-2", high: false, title: "高频短语与动词辨析 (opt to do / conjure up / bring to mind)", core: "opt to do = 选择做某事；bring to mind = 使想起；conjure up = 在脑海中唤起（画面或联想）；draw attention to = 引起关注。", tip: "would rather 后接动词原形不加 to；pay attention to 表示“自己注意”，draw attention to 表示“引起他人注意”。", example: "opt to go to college (选择上大学)\nbreak up the partnership (解散合伙关系)\ncontrast to/with (与……形成对照)" }
+        ]
+      },
+      {
+        unit: "B3U5",
+        title: "B3U5 Sparkles of Literature",
+        items: [
+          { id: "kp-u5-1", high: true, title: "高阶词汇与词性辨析 (adjoin / adjacent / retain)", core: "adjoin 为及物动词（紧邻、毗连）；adjacent 为形容词（需配 be adjacent to）；retain 为及物动词（保留、保持）。", tip: "填空处若缺少谓语动词，必须选 adjoin 而不是 adjacent。", example: "public eating places adjoin them (餐饮场所紧邻它们)\nretain traditional culture (保留传统文化)\nchronic diseases (慢性病)" },
+          { id: "kp-u5-2", high: false, title: "短语与熟词辨析 (in miniature / in company with / discretion)", core: "in miniature = 微缩版；in company with = 与……一道；discretion = 谨慎、审慎判断力；flutter = 轻颤着飘落。", tip: "注意 confidential（机密的）与 confident（自信的）拼写和词义差异。", example: "a continent in miniature (大陆的微缩版)\nin company with other states (与其他国家一道)\nconfidential information (机密信息)" }
+        ]
+      }
+    ];
+
+    /* =====================================================================
+       三、本地持久化层（IndexedDB + localStorage 兜底 + 可选文件夹绑定）
+    ===================================================================== */
+    const LS_KEY = "b3_vocab_state_v2";
+    const DB_NAME = "b3_vocab_db_v2";
+    const STORE_NAME = "progress";
+    let dbInstance = null;
+    let folderHandle = null;
+
+    function openIDB() {
+      return new Promise((resolve) => {
+        if (!window.indexedDB) return resolve(null);
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME);
+          }
+        };
+        req.onsuccess = (e) => resolve(e.target.result);
+        req.onerror = () => resolve(null);
+      });
+    }
+
+    async function loadPersistedState() {
+      dbInstance = await openIDB();
+      if (dbInstance) {
+        try {
+          const val = await new Promise((resolve, reject) => {
+            const tx = dbInstance.transaction(STORE_NAME, "readonly");
+            const r = tx.objectStore(STORE_NAME).get("appState");
+            r.onsuccess = () => resolve(r.result);
+            r.onerror = () => reject(r.error);
+          });
+          if (val) return val;
+        } catch (_) {}
+      }
+      try {
+        const raw = localStorage.getItem(LS_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function writePersistedState(payload) {
+      const saveEl = document.getElementById("saveStatus");
+      saveEl.classList.add("saving");
+      saveEl.textContent = "保存中…";
+      try {
+        localStorage.setItem(LS_KEY, JSON.stringify(payload));
+      } catch (_) {}
+      if (dbInstance) {
+        try {
+          await new Promise((resolve, reject) => {
+            const tx = dbInstance.transaction(STORE_NAME, "readwrite");
+            const r = tx.objectStore(STORE_NAME).put(payload, "appState");
+            r.onsuccess = () => resolve();
+            r.onerror = () => reject(r.error);
+          });
+        } catch (_) {}
+      }
+      if (folderHandle) {
+        try {
+          const fh = await folderHandle.getFileHandle("b3_vocab_progress.json", { create: true });
+          const writable = await fh.createWritable();
+          await writable.write(JSON.stringify(payload, null, 2));
+          await writable.close();
+        } catch (_) {}
+      }
+      setTimeout(() => {
+        saveEl.classList.remove("saving");
+        saveEl.textContent = "已自动保存";
+      }, 200);
+    }
+
+    /* =====================================================================
+       四、应用状态与 O(1) 索引
+    ===================================================================== */
+    const questionMap = new Map();
+    QUESTIONS.forEach((q, idx) => questionMap.set(q.id, { ...q, globalIndex: idx }));
+
+    let state = {
+      round: 1,
+      modeFilter: "all",     // all | single | retry
+      unitFilter: "ALL",     // ALL | B3U1 | B3U2 | B3U4 | B3U5
+      activeQueue: QUESTIONS.map(q => q.id),
+      queuePos: 0,
+      masteredIds: [],       // Set persisted as array
+      errorCounts: {},       // { id: count }
+      attempts: 0,
+      correctCount: 0,
+      kpMastered: [],        // array of kp ids
+      customWords: [],       // [{ word, zh, example, unit, custom:true }]
+      vocabMastered: [],     // legacy compatibility
+      vocabGroupIndex: 0,    // 当前正在刷的分组（每组10词）
+      srsRecords: {},        // { [wordKey]: { id, word, zh, ... } }
+      srsDailyStats: { date: "", newDone: 0, revDone: 0, attempts: 0, correct: 0, errors: 0 }
+    };
+
+    // Runtime transient state (never pre-selected)
+    let selectedOption = null;
+    let currentSubmitted = false;
+    let masteredSet = new Set();
+    let kpMasteredSet = new Set();
+    let vocabMasteredSet = new Set();
+    let vocabFilter = "group"; // group | review | all | custom
+    let vocabSearchTerm = "";
+    let vocabFlipped = false;
+    let kpFilter = "all";
+    let kpSearchTerm = "";
+    let saveTimer = null;
+    let currentTab = "quiz";
+    const openUnits = new Set(KNOWLEDGE_UNITS.map(u => u.unit));
+
+    function syncStateArrays() {
+      state.masteredIds = Array.from(masteredSet);
+      state.kpMastered = Array.from(kpMasteredSet);
+      state.vocabMastered = Array.from(vocabMasteredSet);
+    }
+
+    function scheduleSave() {
+      // 每次更新立即同步写入 localStorage，防止突然关闭/刷新页面丢失进度
+      syncStateArrays();
+      try {
+        localStorage.setItem(LS_KEY, JSON.stringify(state));
+      } catch (_) {}
+      // 防抖异步写入 IndexedDB / 绑定文件夹
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        writePersistedState(state);
+      }, 120);
+    }
+
+    function flushSave() {
+      clearTimeout(saveTimer);
+      syncStateArrays();
+      writePersistedState(state);
+    }
+
+    // 页面关闭、切后台或隐藏时强制保存
+    window.addEventListener("beforeunload", flushSave);
+    window.addEventListener("pagehide", flushSave);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") flushSave();
+    });
+
+    // 轻提示 Toast
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    // 确认弹窗
+    let confirmCallback = null;
+    function openConfirm(title, desc, onConfirm) {
+      document.getElementById("modalTitle").textContent = title;
+      document.getElementById("modalDesc").textContent = desc;
+      confirmCallback = onConfirm;
+      document.getElementById("confirmModal").classList.add("show");
+    }
+    document.getElementById("modalCancel").addEventListener("click", () => {
+      document.getElementById("confirmModal").classList.remove("show");
+      confirmCallback = null;
+    });
+
+    document.getElementById("modalConfirm").addEventListener("click", () => {
+      document.getElementById("confirmModal").classList.remove("show");
+      if (typeof confirmCallback === "function") confirmCallback();
+      confirmCallback = null;
+    });
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll(".tab-panel").forEach(p => {
+        p.classList.toggle("active", p.id === `tab-${tab}`);
+      });
+      document.querySelectorAll(".nav-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.tab === tab);
+      });
+      const bar = document.getElementById("quizActionBar");
+      if (bar) {
+        bar.style.display = (tab === "quiz" && state.activeQueue.length > 0) ? "block" : "none";
+      }
+      if (tab === "knowledge") renderKnowledge();
+      else if (tab === "vocab") renderVocabTab();
+      else if (tab === "control") renderControlPanel();
+      else if (tab === "quiz") renderQuizCard();
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    function renderKnowledge() {
+      const container = document.getElementById("kpContainer");
+      if (!container) return;
+      const kw = kpSearchTerm.trim().toLowerCase();
+      const frag = document.createDocumentFragment();
+
+      KNOWLEDGE_UNITS.forEach(unit => {
+        const filteredItems = unit.items.filter(item => {
+          if (kpFilter === "high" && !item.high) return false;
+          if (kpFilter === "unmastered" && kpMasteredSet.has(item.id)) return false;
+          if (kw) {
+            const hay = `${item.title} ${item.core} ${item.tip} ${item.example}`.toLowerCase();
+            if (!hay.includes(kw)) return false;
+          }
+          return true;
+        });
+        if (!filteredItems.length) return;
+
+        const acc = document.createElement("div");
+        acc.className = "unit-accordion" + (openUnits.has(unit.unit) || kw ? " open" : "");
+
+        const header = document.createElement("button");
+        header.className = "unit-header";
+        header.innerHTML = `<span>${unit.title}</span><span class="badge badge-blue">${filteredItems.length} 条</span>`;
+        header.addEventListener("click", () => {
+          acc.classList.toggle("open");
+          if (acc.classList.contains("open")) openUnits.add(unit.unit);
+          else openUnits.delete(unit.unit);
+        });
+        acc.appendChild(header);
+
+        const body = document.createElement("div");
+        body.className = "unit-body";
+        filteredItems.forEach(item => {
+          const isMastered = kpMasteredSet.has(item.id);
+          const el = document.createElement("div");
+          el.className = "kp-item" + (isMastered ? " mastered" : "");
+          el.innerHTML = `
+            <div class="kp-head">
+              <div class="kp-title">
+                <span>${item.title}</span>
+                ${item.high ? '<span class="badge badge-red">高频考点</span>' : ""}
+              </div>
+              <label class="kp-check">
+                <input type="checkbox" ${isMastered ? "checked" : ""} /> 已掌握
+              </label>
+            </div>
+            <div class="kp-section"><strong>核心精讲：</strong>${item.core}</div>
+            <div class="kp-tip"><strong>易错提示：</strong>${item.tip}</div>
+            <div class="code-block">${item.example}</div>
+          `;
+          el.querySelector("input").addEventListener("change", (e) => {
+            if (e.target.checked) kpMasteredSet.add(item.id);
+            else kpMasteredSet.delete(item.id);
+            el.classList.toggle("mastered", e.target.checked);
+            scheduleSave();
+          });
+          body.appendChild(el);
+        });
+        acc.appendChild(body);
+        frag.appendChild(acc);
+      });
+
+      container.innerHTML = "";
+      if (!frag.childNodes.length) {
+        container.innerHTML = '<div class="card" style="text-align:center;color:var(--text-muted);">未找到匹配的知识点</div>';
+      } else {
+        container.appendChild(frag);
+      }
+    }
+
+    function syncSets() {
+      masteredSet = new Set(state.masteredIds);
+      kpMasteredSet = new Set(state.kpMastered);
+      vocabMasteredSet = new Set(state.vocabMastered || []);
+      if (!Array.isArray(state.customWords)) state.customWords = [];
+      if (!state.srsRecords || typeof state.srsRecords !== "object") state.srsRecords = {};
+      if (!state.srsDailyNew || state.srsDailyNew < 1) state.srsDailyNew = 10;
+      const today = getTodayStr();
+      if (!state.srsDailyStats || state.srsDailyStats.date !== today) {
+        state.srsDailyStats = { date: today, newDone: 0, revDone: 0, attempts: 0, correct: 0, errors: 0 };
+      }
+    }
+
+    document.getElementById("kpSearch").addEventListener("input", (e) => {
+      kpSearchTerm = e.target.value;
+      renderKnowledge();
+    });
+    document.querySelectorAll("#kpFilterPills .pill").forEach(p => {
+      p.addEventListener("click", () => {
+        document.querySelectorAll("#kpFilterPills .pill").forEach(x => x.classList.remove("active"));
+        p.classList.add("active");
+        kpFilter = p.dataset.kpFilter;
+        renderKnowledge();
+      });
+    });
+    document.getElementById("kpExpandAll").addEventListener("click", () => {
+      KNOWLEDGE_UNITS.forEach(u => openUnits.add(u.unit));
+      renderKnowledge();
+    });
+    document.getElementById("kpCollapseAll").addEventListener("click", () => {
+      openUnits.clear();
+      renderKnowledge();
+    });
+
+    /* =====================================================================
+       八、标签页 2：刷题渲染与「不背单词」式循环重刷逻辑
+    ===================================================================== */
+    const LETTERS = ["A", "B", "C", "D"];
+
+    function getCurrentQuestion() {
+      if (!state.activeQueue.length) return null;
+      if (state.queuePos < 0) state.queuePos = 0;
+      if (state.queuePos >= state.activeQueue.length) state.queuePos = state.activeQueue.length - 1;
+      return questionMap.get(state.activeQueue[state.queuePos]) || null;
+    }
+
+    function renderQuizCard() {
+      document.getElementById("headerRoundBadge").textContent = `第 ${state.round} 轮`;
+      const q = getCurrentQuestion();
+      const quizCard = document.getElementById("quizCard");
+      const emptyCard = document.getElementById("quizEmptyCard");
+      const bar = document.getElementById("quizActionBar");
+
+      if (!q) {
+        quizCard.style.display = "none";
+        emptyCard.style.display = "block";
+        bar.style.display = "none";
+        return;
+      }
+      quizCard.style.display = "block";
+      emptyCard.style.display = "none";
+      if (currentTab === "quiz") bar.style.display = "block";
+
+      // Strictly reset selection before user clicks
+      selectedOption = null;
+      currentSubmitted = false;
+
+      document.getElementById("qUnitBadge").textContent = q.unit;
+      document.getElementById("qTypeBadge").textContent = "单选";
+      const errCount = state.errorCounts[q.id] || 0;
+      const errBadge = document.getElementById("qErrorBadge");
+      if (errCount > 0) {
+        errBadge.style.display = "inline-flex";
+        errBadge.textContent = `曾错 ${errCount} 次`;
+      } else {
+        errBadge.style.display = "none";
+      }
+
+      const statusBadge = document.getElementById("qStatusBadge");
+      if (masteredSet.has(q.id)) {
+        statusBadge.className = "badge badge-green";
+        statusBadge.textContent = "已掌握";
+      } else if (errCount > 0) {
+        statusBadge.className = "badge badge-amber";
+        statusBadge.textContent = "待重刷";
+      } else {
+        statusBadge.className = "badge badge-gray";
+        statusBadge.textContent = "未做";
+      }
+
+      document.getElementById("qNumLabel").textContent = `${state.queuePos + 1} / ${state.activeQueue.length}`;
+      const stemEl = document.getElementById("qStem");
+      stemEl.innerHTML = `${q.num}. ` + tokenizeStemForVocab(q.stem, q.unit);
+      bindWordTokenClicks(stemEl, q.stem, q.unit);
+
+      // 提交/看解析前严格隐藏题干中文翻译
+      const stemZhEl = document.getElementById("qStemZh");
+      const trans = TRANSLATIONS[q.id] || { zh: "", optZh: [] };
+      stemZhEl.textContent = trans.zh;
+      stemZhEl.classList.remove("show");
+
+      // Strictly hide explanation before submit
+      const explainBox = document.getElementById("qExplain");
+      explainBox.classList.remove("show");
+
+      const optsContainer = document.getElementById("qOptions");
+      optsContainer.innerHTML = "";
+      q.options.forEach((optText, idx) => {
+        const row = document.createElement("div");
+        row.className = "opt-row";
+        row.dataset.idx = idx;
+        const optZhText = trans.optZh[idx] || "";
+        row.innerHTML = `
+          <span class="opt-key">${LETTERS[idx]}</span>
+          <div class="opt-content">
+            <span class="opt-text">${optText}</span>
+            <span class="opt-zh">${optZhText}</span>
+          </div>
+        `;
+        row.addEventListener("click", () => {
+          if (currentSubmitted) return;
+          // Local DOM update only
+          const prev = optsContainer.querySelector(".opt-row.selected");
+          if (prev) prev.classList.remove("selected");
+          row.classList.add("selected");
+          selectedOption = idx;
+        });
+        optsContainer.appendChild(row);
+      });
+
+      document.getElementById("btnPrev").disabled = state.queuePos === 0;
+      document.getElementById("btnNext").disabled = state.queuePos >= state.activeQueue.length - 1;
+      document.getElementById("btnDontKnow").disabled = false;
+      const submitBtn = document.getElementById("btnSubmit");
+      submitBtn.disabled = false;
+      submitBtn.className = "btn btn-primary";
+      submitBtn.textContent = "提交";
+    }
+
+    function updatePrimaryButtonAfterReveal() {
+      const submitBtn = document.getElementById("btnSubmit");
+      const isLast = state.queuePos >= state.activeQueue.length - 1;
+      const remainingUnmastered = state.activeQueue.filter(id => !masteredSet.has(id)).length;
+      submitBtn.disabled = false;
+      if (isLast) {
+        if (remainingUnmastered > 0) {
+          submitBtn.className = "btn btn-warning";
+          submitBtn.textContent = `下一轮（${remainingUnmastered} 题） →`;
+        } else {
+          submitBtn.className = "btn btn-success";
+          submitBtn.textContent = "完成本轮";
+        }
+      } else {
+        submitBtn.className = "btn btn-success";
+        submitBtn.textContent = "下一题 →";
+      }
+      document.getElementById("btnDontKnow").disabled = true;
+    }
+
+    function goNextQuestion() {
+      if (!state.activeQueue.length) return;
+      if (state.queuePos < state.activeQueue.length - 1) {
+        state.queuePos++;
+        renderQuizCard();
+      } else {
+        // 本轮结束：收集所有未掌握的题目开启下一轮
+        const nextRoundQueue = state.activeQueue.filter(id => !masteredSet.has(id));
+        if (nextRoundQueue.length > 0) {
+          state.round++;
+          state.activeQueue = nextRoundQueue;
+          state.queuePos = 0;
+          showToast(`第 ${state.round - 1} 轮完成！开始第 ${state.round} 轮重刷（${nextRoundQueue.length} 题）`);
+          renderQuizCard();
+        } else {
+          state.activeQueue = [];
+          state.queuePos = 0;
+          showToast("恭喜！本轮所有题目已全部答对通关！");
+          renderQuizCard();
+        }
+      }
+      scheduleSave();
+    }
+
+    function revealExplanation(q, isCorrect, isDontKnow) {
+      currentSubmitted = true;
+      // 展开题干和每个选项正下方的中文翻译
+      document.getElementById("qStemZh").classList.add("show");
+      document.querySelectorAll("#qOptions .opt-zh").forEach(el => el.classList.add("show"));
+
+      const rows = document.querySelectorAll("#qOptions .opt-row");
+      rows.forEach((row, idx) => {
+        row.classList.remove("selected");
+        if (idx === q.answer) row.classList.add("correct");
+        else if (!isDontKnow && idx === selectedOption && !isCorrect) row.classList.add("wrong");
+      });
+      const titleEl = document.getElementById("qExplainTitle");
+      if (isDontKnow) {
+        titleEl.innerHTML = `<span style="color:var(--warning);">已标为不会</span><span class="badge badge-blue">答案：${LETTERS[q.answer]}</span>`;
+      } else if (isCorrect) {
+        titleEl.innerHTML = `<span style="color:var(--success);">回答正确</span><span class="badge badge-green">答案：${LETTERS[q.answer]}</span>`;
+      } else {
+        titleEl.innerHTML = `<span style="color:var(--danger);">回答错误</span><span class="badge badge-red">答案：${LETTERS[q.answer]}</span>`;
+      }
+      document.getElementById("qExplainText").innerHTML = formatExplainHtml(q.exp);
+      document.getElementById("qExplain").classList.add("show");
+      updatePrimaryButtonAfterReveal();
+    }
+
+    function formatExplainHtml(raw) {
+      if (!raw) return "";
+      const parts = raw
+        .split(/[。；]+/)
+        .map(s => s.trim())
+        .filter(Boolean);
+      if (parts.length <= 1) {
+        return `<div class="exp-main">${raw}</div>`;
+      }
+      const main = parts[0] + "。";
+      const rest = parts.slice(1).map(p => `<div class="exp-item">${p}</div>`).join("");
+      return `<div class="exp-main">${main}</div><div class="exp-list">${rest}</div>`;
+    }
+
+    document.getElementById("btnSubmit").addEventListener("click", () => {
+      const q = getCurrentQuestion();
+      if (!q) return;
+      // 已提交状态下，主按钮直接执行“下一题”
+      if (currentSubmitted) {
+        goNextQuestion();
+        return;
+      }
+      if (selectedOption === null) {
+        showToast("请先选择一个选项，或点击「不会」");
+        return;
+      }
+      const isCorrect = selectedOption === q.answer;
+      state.attempts++;
+      if (isCorrect) {
+        state.correctCount++;
+        masteredSet.add(q.id);
+      } else {
+        masteredSet.delete(q.id);
+        state.errorCounts[q.id] = (state.errorCounts[q.id] || 0) + 1;
+      }
+      revealExplanation(q, isCorrect, false);
+      scheduleSave();
+    });
+
+    document.getElementById("btnDontKnow").addEventListener("click", () => {
+      const q = getCurrentQuestion();
+      if (!q || currentSubmitted) return;
+      state.attempts++;
+      masteredSet.delete(q.id);
+      state.errorCounts[q.id] = (state.errorCounts[q.id] || 0) + 1;
+      revealExplanation(q, false, true);
+      scheduleSave();
+    });
+
+    document.getElementById("btnPrev").addEventListener("click", () => {
+      if (state.queuePos > 0) {
+        state.queuePos--;
+        renderQuizCard();
+        scheduleSave();
+      }
+    });
+
+    document.getElementById("btnNext").addEventListener("click", goNextQuestion);
+
+    // 键盘快捷键：Enter 提交 / 下一题，左右方向键切题
+    document.addEventListener("keydown", (e) => {
+      if (currentTab !== "quiz") return;
+      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+      if (e.key === "Enter") {
+        e.preventDefault();
+        document.getElementById("btnSubmit").click();
+      } else if (e.key === "ArrowRight") {
+        goNextQuestion();
+      } else if (e.key === "ArrowLeft" && state.queuePos > 0) {
+        state.queuePos--;
+        renderQuizCard();
+        scheduleSave();
+      }
+    });
+
+    document.getElementById("btnBackToControl").addEventListener("click", () => switchTab("control"));
+
+    /* =====================================================================
+       九、标签页 3：控制与进度（答题卡懒渲染 + 易错题模块）
+    ===================================================================== */
+    function rebuildQueue() {
+      let pool = QUESTIONS.filter(q => state.unitFilter === "ALL" || q.unit === state.unitFilter);
+      if (state.modeFilter === "retry") {
+        pool = pool.filter(q => (state.errorCounts[q.id] || 0) > 0 && !masteredSet.has(q.id));
+      }
+      state.activeQueue = pool.map(q => q.id);
+      state.queuePos = 0;
+      state.round = 1;
+      scheduleSave();
+    }
+
+    function renderControlPanel() {
+      document.getElementById("statTotal").textContent = QUESTIONS.length;
+      document.getElementById("statMastered").textContent = masteredSet.size;
+      const wrongCount = QUESTIONS.filter(q => (state.errorCounts[q.id] || 0) > 0 && !masteredSet.has(q.id)).length;
+      document.getElementById("statWrong").textContent = wrongCount;
+      const acc = state.attempts > 0 ? Math.round((state.correctCount / state.attempts) * 100) : 0;
+      document.getElementById("statAcc").textContent = `${acc}%`;
+
+      // Answer sheet grid with DocumentFragment
+      const filteredQs = QUESTIONS.filter(q => state.unitFilter === "ALL" || q.unit === state.unitFilter);
+      document.getElementById("sheetCount").textContent = filteredQs.length;
+      const currentQ = getCurrentQuestion();
+      const grid = document.getElementById("sheetGrid");
+      const frag = document.createDocumentFragment();
+      filteredQs.forEach((q, idx) => {
+        const cell = document.createElement("button");
+        let cls = "sheet-cell";
+        if (masteredSet.has(q.id)) cls += " mastered";
+        else if ((state.errorCounts[q.id] || 0) > 0) cls += " wrong";
+        if (currentQ && currentQ.id === q.id) cls += " current";
+        cell.className = cls;
+        cell.textContent = idx + 1;
+        cell.title = `${q.unit}-${q.num}`;
+        cell.addEventListener("click", () => {
+          const qPos = state.activeQueue.indexOf(q.id);
+          if (qPos !== -1) {
+            state.queuePos = qPos;
+          } else {
+            state.activeQueue = filteredQs.map(x => x.id);
+            state.queuePos = state.activeQueue.indexOf(q.id);
+          }
+          renderQuizCard();
+          switchTab("quiz");
+          scheduleSave();
+        });
+        frag.appendChild(cell);
+      });
+      grid.innerHTML = "";
+      grid.appendChild(frag);
+
+      // Hard questions list
+      const hardQs = QUESTIONS
+        .filter(q => (state.errorCounts[q.id] || 0) > 0)
+        .sort((a, b) => (state.errorCounts[b.id] || 0) - (state.errorCounts[a.id] || 0));
+      document.getElementById("hardCount").textContent = hardQs.length;
+      const hardList = document.getElementById("hardList");
+      if (hardQs.length === 0) {
+        hardList.innerHTML = '<div style="font-size:13px; color:var(--text-muted); padding:8px 0;">暂无错题记录，继续保持！</div>';
+      } else {
+        const hFrag = document.createDocumentFragment();
+        hardQs.forEach(q => {
+          const cnt = state.errorCounts[q.id];
+          const item = document.createElement("div");
+          item.className = "hard-item" + (cnt > 2 ? " pinned" : "");
+          item.innerHTML = `
+            <div class="hard-text"><strong>${q.unit}-${q.num}</strong> ${q.stem}</div>
+            <span class="badge ${cnt > 2 ? "badge-red" : "badge-amber"}">${cnt > 2 ? "重点易错 " : "错 "}${cnt} 次</span>
+          `;
+          item.style.cursor = "pointer";
+          item.addEventListener("click", () => {
+            state.activeQueue = [q.id, ...state.activeQueue.filter(id => id !== q.id)];
+            state.queuePos = 0;
+            renderQuizCard();
+            switchTab("quiz");
+          });
+          hFrag.appendChild(item);
+        });
+        hardList.innerHTML = "";
+        hardList.appendChild(hFrag);
+      }
+    }
+
+    document.querySelectorAll("#modeFilterPills .pill").forEach(p => {
+      p.addEventListener("click", () => {
+        document.querySelectorAll("#modeFilterPills .pill").forEach(x => x.classList.remove("active"));
+        p.classList.add("active");
+        state.modeFilter = p.dataset.mode;
+        rebuildQueue();
+        renderControlPanel();
+      });
+    });
+    document.querySelectorAll("#unitFilterPills .pill").forEach(p => {
+      p.addEventListener("click", () => {
+        document.querySelectorAll("#unitFilterPills .pill").forEach(x => x.classList.remove("active"));
+        p.classList.add("active");
+        state.unitFilter = p.dataset.unit;
+        rebuildQueue();
+        renderControlPanel();
+      });
+    });
+    document.getElementById("btnReviewHard").addEventListener("click", () => {
+      const hardIds = QUESTIONS
+        .filter(q => (state.errorCounts[q.id] || 0) > 0)
+        .sort((a, b) => (state.errorCounts[b.id] || 0) - (state.errorCounts[a.id] || 0))
+        .map(q => q.id);
+      if (hardIds.length === 0) {
+        showToast("当前没有易错题");
+        return;
+      }
+      state.activeQueue = hardIds;
+      state.queuePos = 0;
+      renderQuizCard();
+      switchTab("quiz");
+      showToast(`已生成易错题优先队列（${hardIds.length} 题）`);
+    });
+
+    /* =====================================================================
+       十、导出/导入 JSON、TXT 摘要、本地文件夹绑定、清空重来
+    ===================================================================== */
+    function downloadFile(filename, content, type) {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById("btnExportJson").addEventListener("click", () => {
+      state.masteredIds = Array.from(masteredSet);
+      state.kpMastered = Array.from(kpMasteredSet);
+      downloadFile(`b3_vocab_backup_${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(state, null, 2), "application/json");
+      showToast("已导出 JSON 进度存档");
+    });
+
+    document.getElementById("btnImportJson").addEventListener("click", () => {
+      document.getElementById("importFileInput").click();
+    });
+    document.getElementById("importFileInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (parsed && Array.isArray(parsed.activeQueue)) {
+            state = { ...state, ...parsed };
+            syncSets();
+            flushSave();
+            renderQuizCard();
+            renderControlPanel();
+            showToast("存档导入成功！");
+          } else {
+            showToast("存档格式不正确");
+          }
+        } catch (_) {
+          showToast("解析 JSON 失败");
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    });
+
+    document.getElementById("btnExportTxt").addEventListener("click", () => {
+      const acc = state.attempts > 0 ? Math.round((state.correctCount / state.attempts) * 100) : 0;
+      const lines = [
+        "=== B3 词汇自测与精讲 进度摘要 ===",
+        `总题数: ${QUESTIONS.length}`,
+        `已掌握: ${masteredSet.size}`,
+        `当前轮次: 第 ${state.round} 轮`,
+        `总作答次数: ${state.attempts} | 正确率: ${acc}%`,
+        "",
+        "【易错题清单】"
+      ];
+      QUESTIONS.filter(q => (state.errorCounts[q.id] || 0) > 0)
+        .sort((a, b) => state.errorCounts[b.id] - state.errorCounts[a.id])
+        .forEach(q => {
+          lines.push(`- ${q.unit}-${q.num} (错${state.errorCounts[q.id]}次) 答案:${LETTERS[q.answer]} | ${q.stem}`);
+        });
+      downloadFile("b3_vocab_summary.txt", lines.join("\n"), "text/plain;charset=utf-8");
+      showToast("已导出文本摘要");
+    });
+
+    // Optional File System Access API (gracefully hidden if unsupported)
+    if (window.showDirectoryPicker) {
+      const bindBtn = document.getElementById("btnBindFolder");
+      bindBtn.style.display = "inline-flex";
+      bindBtn.addEventListener("click", async () => {
+        try {
+          folderHandle = await window.showDirectoryPicker();
+          bindBtn.textContent = "已绑定本地文件夹 ✓";
+          bindBtn.classList.add("btn-success");
+          flushSave();
+          showToast("已绑定文件夹，将自动同步存档");
+        } catch (_) {}
+      });
+    }
+
+    document.getElementById("btnResetAll").addEventListener("click", () => {
+      openConfirm("清空所有进度？", "这将重置全部刷题记录、错题次数和知识精讲勾选状态，且不可撤销。", () => {
+        state = {
+          round: 1,
+          modeFilter: "all",
+          unitFilter: "ALL",
+          activeQueue: QUESTIONS.map(q => q.id),
+          queuePos: 0,
+          masteredIds: [],
+          errorCounts: {},
+          attempts: 0,
+          correctCount: 0,
+          kpMastered: []
+        };
+        syncSets();
+        flushSave();
+        renderQuizCard();
+        renderControlPanel();
+        showToast("已清空所有进度");
+      });
+    });
+
+    /* =====================================================================
+       十一、初始化启动
+    ===================================================================== */
+    /* =====================================================================
+       十（附）、题干单词气泡确认 + 「不背单词」式双向间隔重复背词系统
+    ===================================================================== */
+    const SRS_INTERVALS = [1, 3, 7, 15, 30, 60, 90]; // 天
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const STREAK_TARGET = 2;
+
+    function getTodayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    const EXAM_WORDS = (() => {
+      const map = new Map();
+      const skipZhKeywords = ["搭配错误", "错误构词", "拼写错误", "非动词", "未倒装", "部分倒装", "修饰名词短语", "感叹词"];
+      QUESTIONS.forEach((q) => {
+        const trans = TRANSLATIONS[q.id] || { zh: "", optZh: [] };
+        q.options.forEach((optWord, idx) => {
+          const word = (optWord || "").trim();
+          const zh = (trans.optZh[idx] || "").trim();
+          // 跳过语法整句选项或明显无效干扰说明
+          if (!word || word.split(/\s+/).length > 4) return;
+          if (skipZhKeywords.some(k => zh.includes(k))) return;
+          const key = word.toLowerCase();
+          const isAnswer = idx === q.answer;
+          const existing = map.get(key);
+          if (!existing) {
+            map.set(key, {
+              key,
+              word,
+              zh: zh || "考试词汇",
+              example: isAnswer ? q.stem.replace("________", `[${word}]`) : "",
+              exampleZh: isAnswer ? (trans.zh || "") : "",
+              unit: q.unit,
+              pos: "",
+              custom: false
+            });
+          } else if (isAnswer && !existing.example) {
+            existing.example = q.stem.replace("________", `[${word}]`);
+            existing.exampleZh = trans.zh || "";
+            if (zh) existing.zh = zh;
+          }
+        });
+      });
+      return Array.from(map.values());
+    })();
+
+    // 内置题干高频词译文词典（点击题干单词直接显示中文意思）
+    const EXTRA_DICT = {
+      heard: "听说 (hear 的过去分词)", news: "新闻、消息", about: "关于", earthquake: "地震",
+      there: "那里", stage: "舞台", start: "开始", speech: "演讲", nervous: "紧张的",
+      mind: "头脑、心思", completely: "完全地", story: "故事、报道", extensive: "广泛的",
+      evening: "晚间", dormitory: "宿舍", study: "学习", library: "图书馆", weekend: "周末",
+      people: "人们", think: "认为", necessary: "必要的", strictly: "严格地",
+      spokesman: "发言人", tricky: "棘手的、难应付的", questions: "问题", reporters: "记者",
+      press: "新闻界", conference: "发布会、会议", quite: "相当、很", police: "警方",
+      found: "发现 (find 的过去式)", difficult: "困难的", body: "遗体、身体", made: "使、让",
+      cry: "哭", attempts: "尝试", interview: "采访", president: "总统", turned: "变得、结果是",
+      fruitless: "徒劳无功的", crimes: "犯罪", increase: "增加", urban: "城市的", areas: "地区",
+      dean: "院长", earliest: "最早的", educational: "教育的", reform: "改革", later: "后来",
+      changed: "改变", idea: "想法", strongly: "强烈地", against: "反对", family: "家庭",
+      picture: "照片", position: "位置", desk: "书桌", amount: "数量", salary: "薪水",
+      even: "即使", please: "请", remain: "保持", report: "报告", unattended: "无人看管的",
+      luggage: "行李", authorities: "有关部门", felt: "感到", sudden: "突然的", scream: "尖叫",
+      sight: "看见、景象", snake: "蛇", spite: "尽管 (in spite of)", difficulties: "困难",
+      always: "总是", managed: "设法做到", unemployment: "失业", continues: "继续", rise: "上升",
+      social: "社会的", stability: "稳定", noise: "噪音", pollution: "污染", cities: "城市",
+      save: "节省、存钱", money: "钱", while: "当……时、趁着", couch: "沙发", minutes: "分钟",
+      before: "在……之前", writing: "写", article: "文章", problems: "问题", diseases: "疾病",
+      connected: "与……相关", malnutrition: "营养不良", really: "真的", caring: "有爱心的",
+      breaking: "破碎的", glass: "玻璃", behind: "在……后面", become: "成为", computer: "计算机",
+      firm: "公司", angry: "生气的", lied: "撒谎", special: "特别的", care: "小心、照顾",
+      traffic: "交通、车辆", small: "小的", town: "小镇", novel: "小说", written: "写 (write 的过去分词)",
+      poor: "贫穷的", child: "孩子", lives: "生活", filled: "充满", tasks: "任务",
+      deeply: "深深地", personal: "个人的", affairs: "事务", army: "军队", because: "因为",
+      eyesight: "视力", good: "好的", teacher: "老师", know: "知道", students: "学生",
+      succeed: "成功", senior: "大四学生", college: "大学", decided: "决定", international: "国际的",
+      law: "法律", stranger: "陌生人", package: "包裹", hand: "手", ran: "跑", away: "离开",
+      laughed: "笑", suggestion: "建议", unrealistic: "不切实际的", airlines: "航空公司",
+      advised: "建议", stock: "备货、储存", planes: "飞机", gloves: "手套", face: "脸",
+      masks: "口罩", emergency: "紧急情况", safety: "安全", regulations: "规定", obeyed: "遵守",
+      factory: "工厂", tragedy: "悲剧", happen: "发生", health: "健康", proposals: "提案",
+      greater: "更大的", burden: "负担", state: "国家", finances: "财政", intelligence: "才智",
+      lack: "缺乏", experience: "经验", growth: "增长", company: "公司", bucked: "逆转、抵制",
+      recessionary: "衰退的", industry: "行业", dynamics: "动力学", mastered: "掌握",
+      without: "没有", extensive: "大量的", practice: "练习", left: "离开", school: "学校",
+      degree: "学位", rather: "而不是", getting: "获得", straight: "直接", easter: "复活节",
+      eggs: "蛋", renewal: "更新", life: "生命", none: "没有一个", food: "食品",
+      products: "产品", contain: "包含", flavoring: "香精", colouring: "色素", expressions: "表达",
+      dealing: "处理", nose: "鼻子", widely: "广泛地", used: "使用", human: "人类的",
+      weakness: "弱点", fury: "愤怒", pride: "骄傲", contempt: "轻蔑", revenge: "复仇",
+      partnership: "合伙关系", words: "言语", cannot: "不能", delighted: "高兴的",
+      public: "公开的", statements: "声明", sons: "儿子们", parcel: "包裹", sent: "寄",
+      wrong: "错误的", main: "主要的", presidential: "总统的", election: "选举", actions: "行动",
+      others: "其他人", dream: "梦想", learn: "学习", leader: "领导者", years: "年",
+      following: "随后的", real: "真实的", estate: "房产", implosion: "崩溃、破裂",
+      foreign: "外国的", purchases: "购买", bright: "明亮的", spots: "亮点", otherwise: "原本",
+      market: "市场", renowned: "著名的", name: "名字", hopes: "希望", traveling: "旅行",
+      places: "地方", often: "经常", visited: "拜访", artists: "艺术家", issues: "问题",
+      stake: "利害攸关", agreement: "协议", reached: "达成", discussion: "讨论",
+      between: "在……之间", parties: "双方", either: "任一", side: "边", refused: "拒绝",
+      soften: "软化", thirties: "三十多岁", standings: "排名", reveal: "揭晓",
+      inevitably: "不可避免地", reaction: "反应", after: "在……之后", first: "第一",
+      drawn: "吸引", personality: "性格", great: "巨大的", force: "力量", explosion: "爆炸",
+      windows: "窗户", broken: "破的", system: "系统", allows: "允许", strong: "强的",
+      security: "安全", increased: "增加的", capacity: "容量", saves: "节省", word: "单词",
+      feminist: "女权主义者", success: "成功", today: "今天", linked: "联系", culture: "文化",
+      simply: "仅仅", spun: "衍生", fact: "事实", became: "变得", search: "搜索",
+      rivals: "竞争对手", meals: "餐食", served: "提供", houses: "房子", generally: "通常",
+      eating: "吃饭的", habits: "习惯", acquired: "养成的", youth: "青年", notably: "尤其是",
+      smoking: "吸烟", drinking: "饮酒", risk: "风险", stadium: "体育场", cheered: "欢呼",
+      hundreds: "数百", colorful: "彩色的", balloons: "气球", slowly: "缓慢地", sky: "天空",
+      magazine: "杂志", water: "水", tasted: "尝起来", better: "更好", several: "几个",
+      leading: "领先的", brands: "品牌", bottled: "瓶装的", times: "倍", expensive: "昂贵的",
+      accused: "指责", leaking: "泄露", private: "私人的", wit: "机智", sword: "剑",
+      fool: "愚人", banking: "银行业", increasingly: "越来越", introduction: "引入",
+      computerized: "计算机化的", systems: "系统", contact: "联系", book: "预订",
+      place: "位置", phone: "电话", event: "活动", cancelled: "取消", actress: "女演员",
+      captivated: "迷住", world: "世界", looks: "容貌", native: "原住民", allowed: "允许",
+      sense: "感、意识", traditional: "传统的", religion: "宗教", came: "来",
+      victory: "胜利", mere: "仅仅", eight: "八", seconds: "秒", relay: "接力",
+      race: "比赛", commerce: "商业", services: "服务", gulf: "海湾", oil: "石油",
+      states: "国家", concerned: "担心的", avoid: "避免", repetition: "重复", price: "价格",
+      shocks: "冲击", provides: "提供", perfect: "完美的", south: "南", america: "美洲",
+      continent: "大陆", job: "工作", advancing: "晋升", ability: "能力", read: "阅读",
+      comprehend: "理解", mean: "意味着", difference: "区别", failure: "失败",
+      cheque: "支票", floor: "地板", bird: "鸟", wing: "翅膀", welcome: "欢迎",
+    };
+
+    let _cachedAllWords = null;
+    function invalidateWordCache() { _cachedAllWords = null; }
+
+    function getAllWordEntries() {
+      if (_cachedAllWords) return _cachedAllWords;
+      const merged = new Map();
+      EXAM_WORDS.forEach(w => merged.set(w.key, w));
+      (state.customWords || []).forEach(w => {
+        const key = w.word.toLowerCase();
+        merged.set(key, {
+          key,
+          word: w.word,
+          zh: w.zh || "题目生词",
+          example: w.example || "",
+          exampleZh: w.exampleZh || "",
+          unit: w.unit || "自定义",
+          pos: w.pos || "",
+          custom: true
+        });
+      });
+      _cachedAllWords = Array.from(merged.values());
+      return _cachedAllWords;
+    }
+
+    function lookupWordMeaning(word) {
+      const key = word.toLowerCase();
+      const exam = EXAM_WORDS.find(w => w.key === key);
+      if (exam) return exam.zh;
+      if (EXTRA_DICT[key]) return EXTRA_DICT[key];
+      const custom = (state.customWords || []).find(w => w.word.toLowerCase() === key);
+      if (custom && custom.zh) return custom.zh;
+      return "暂未收录释义（可加入生词本后再补充）";
+    }
+
+    function getCustomWordSet() {
+      return new Set((state.customWords || []).map(w => w.word.toLowerCase()));
+    }
+
+    function tokenizeStemForVocab(stem, unit = "") {
+      const customSet = getCustomWordSet();
+      return stem.replace(/\b([A-Za-z][A-Za-z'-]{2,})\b/g, (m) => {
+        const inCls = customSet.has(m.toLowerCase()) ? " in-vocab" : "";
+        return `<span class="word-token${inCls}" data-word="${m}" data-unit="${unit}">${m}</span>`;
+      });
+    }
+
+    // 气泡确认状态
+    let popoverCtx = null;
+    const popoverEl = document.getElementById("wordPopover");
+
+    function hideWordPopover() {
+      popoverEl.classList.remove("show");
+      popoverCtx = null;
+    }
+
+    function showWordPopover(anchorEl, word, exampleStem, unit) {
+      const key = word.toLowerCase();
+      const existingIdx = state.customWords.findIndex(w => w.word.toLowerCase() === key);
+      document.getElementById("wpWord").textContent = word;
+      document.getElementById("wpZh").textContent = lookupWordMeaning(word);
+      const confirmBtn = document.getElementById("wpConfirm");
+      if (existingIdx >= 0) {
+        confirmBtn.className = "btn btn-sm btn-danger";
+        confirmBtn.textContent = "移出生词本";
+      } else {
+        confirmBtn.className = "btn btn-sm btn-primary";
+        confirmBtn.textContent = "确认加入生词本";
+      }
+      popoverCtx = { anchorEl, word, key, exampleStem, unit };
+
+      const rect = anchorEl.getBoundingClientRect();
+      const left = Math.min(Math.max(12, rect.left), window.innerWidth - 252);
+      const top = Math.min(rect.bottom + 8, window.innerHeight - 150);
+      popoverEl.style.left = `${left}px`;
+      popoverEl.style.top = `${top}px`;
+      popoverEl.classList.add("show");
+    }
+
+    document.getElementById("wpClose").addEventListener("click", hideWordPopover);
+    document.getElementById("wpConfirm").addEventListener("click", () => {
+      if (!popoverCtx) return;
+      const { anchorEl, word, key, exampleStem, unit } = popoverCtx;
+      const idx = state.customWords.findIndex(w => w.word.toLowerCase() === key);
+      if (idx >= 0) {
+        state.customWords.splice(idx, 1);
+        anchorEl.classList.remove("in-vocab");
+        showToast(`已从生词本移出：${word}`);
+      } else {
+        const autoZh = lookupWordMeaning(word);
+        state.customWords.unshift({
+          key,
+          word,
+          zh: autoZh.startsWith("暂未收录") ? "题目生词" : autoZh,
+          example: exampleStem,
+          unit,
+          custom: true
+        });
+        anchorEl.classList.add("in-vocab");
+        showToast(`已加入生词本：${word}`);
+      }
+      invalidateWordCache();
+      hideWordPopover();
+      scheduleSave();
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!popoverEl.classList.contains("show")) return;
+      if (!popoverEl.contains(e.target) && !e.target.classList.contains("word-token")) {
+        hideWordPopover();
+      }
+    });
+
+    function bindWordTokenClicks(container, exampleStem, unit) {
+      container.querySelectorAll(".word-token").forEach((el) => {
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          showWordPopover(el, el.dataset.word, exampleStem, unit);
+        });
+      });
+    }
+
+    // ---- SRS 数据结构与调度 ----
+    function getSrsRec(entry) {
+      if (!state.srsRecords[entry.key]) {
+        state.srsRecords[entry.key] = {
+          id: entry.key,
+          word: entry.word,
+          zh: entry.zh,
+          isNew: true,
+          en2zh: { streak: 0, ok: 0, err: 0, level: 0, nextReviewAt: 0, mastered: false },
+          zh2en: { streak: 0, ok: 0, err: 0, level: 0, nextReviewAt: 0, mastered: false },
+          lastAnsweredAt: 0,
+          totalAttempts: 0,
+          firstCompletedAt: 0,
+          lastErrorAt: 0
+        };
+      }
+      return state.srsRecords[entry.key];
+    }
+
+    function normalizeZh(str) {
+      return (str || "").trim().toLowerCase().replace(/[，。；、（）()\[\]\s]+/g, "");
+    }
+
+    function checkZhAnswer(input, targetZh) {
+      const user = normalizeZh(input);
+      if (!user) return false;
+      const parts = (targetZh || "")
+        .split(/[，,；;、/（()）]+/)
+        .map(s => normalizeZh(s))
+        .filter(s => s.length >= 1 && !["修饰人", "修饰物", "固定搭配", "动词", "名词", "形容词", "副词"].includes(s));
+      if (!parts.length) return user.length >= 1 && normalizeZh(targetZh).includes(user);
+      return parts.some(p => p.includes(user) || user.includes(p));
+    }
+
+    let srsQueue = []; // [{ key, dir: 'en2zh'|'zh2en', isReview: boolean }]
+    let srsAwaitingNext = false;
+    let srsCurrentTask = null;
+    const GROUP_SIZE = 10;
+
+    function getTotalGroups() {
+      return Math.max(1, Math.ceil(getAllWordEntries().length / GROUP_SIZE));
+    }
+
+    function renderGroupSelector() {
+      const sel = document.getElementById("vocabGroupSelect");
+      if (!sel) return;
+      const total = getAllWordEntries().length;
+      const numGroups = getTotalGroups();
+      if (state.vocabGroupIndex >= numGroups) state.vocabGroupIndex = numGroups - 1;
+      if (state.vocabGroupIndex < 0) state.vocabGroupIndex = 0;
+
+      const entries = getAllWordEntries();
+      const opts = [];
+      for (let g = 0; g < numGroups; g++) {
+        const start = g * GROUP_SIZE;
+        const slice = entries.slice(start, start + GROUP_SIZE);
+        const done = slice.filter(e => {
+          const r = getSrsRec(e);
+          return r.en2zh.mastered && r.zh2en.mastered;
+        }).length;
+        opts.push(`<option value="${g}" ${g === state.vocabGroupIndex ? "selected" : ""}>第 ${g + 1} 组 (${start + 1}-${start + slice.length}) · ${done}/${slice.length} 已掌握</option>`);
+      }
+      sel.innerHTML = opts.join("");
+      document.getElementById("btnPrevGroup").disabled = state.vocabGroupIndex <= 0;
+      document.getElementById("btnNextGroup").disabled = state.vocabGroupIndex >= numGroups - 1;
+    }
+
+    function buildSrsQueue(forceAllInGroup = false) {
+      const entries = getAllWordEntries();
+      srsQueue = [];
+
+      if (vocabFilter === "review") {
+        // 快速复习：优先复习错题，其次未完全掌握的词
+        const hard = entries.filter(e => {
+          const r = getSrsRec(e);
+          return r.en2zh.err + r.zh2en.err > 0;
+        });
+        const target = hard.length > 0 ? hard : entries.filter(e => {
+          const r = getSrsRec(e);
+          return !r.en2zh.mastered || !r.zh2en.mastered;
+        }).slice(0, 20);
+        target.forEach(e => {
+          srsQueue.push({ key: e.key, dir: "en2zh", isReview: true });
+          srsQueue.push({ key: e.key, dir: "zh2en", isReview: true });
+        });
+        return;
+      }
+
+      // 分组刷词：固定每 10 个一组
+      const start = (state.vocabGroupIndex || 0) * GROUP_SIZE;
+      const groupEntries = entries.slice(start, start + GROUP_SIZE);
+      groupEntries.forEach(e => {
+        const rec = getSrsRec(e);
+        if (forceAllInGroup || !rec.en2zh.mastered) {
+          srsQueue.push({ key: e.key, dir: "en2zh", isReview: false });
+        }
+        if (forceAllInGroup || !rec.zh2en.mastered) {
+          srsQueue.push({ key: e.key, dir: "zh2en", isReview: false });
+        }
+      });
+    }
+
+    function updateSrsStatsUI() {
+      const entries = getAllWordEntries();
+      let masteredAll = 0, enOk = 0, zhOk = 0, hard = 0;
+      entries.forEach((e) => {
+        const rec = getSrsRec(e);
+        if (rec.en2zh.mastered) enOk++;
+        if (rec.zh2en.mastered) zhOk++;
+        if (rec.en2zh.mastered && rec.zh2en.mastered) masteredAll++;
+        if (rec.en2zh.err + rec.zh2en.err > 0) hard++;
+      });
+      const ds = state.srsDailyStats || { attempts: 0, correct: 0 };
+      const acc = ds.attempts > 0 ? Math.round((ds.correct / ds.attempts) * 100) : 0;
+      document.getElementById("srsTotalWords").textContent = entries.length;
+      document.getElementById("srsMasteredAll").textContent = masteredAll;
+      document.getElementById("srsHardCount").textContent = hard;
+      document.getElementById("srsTodayAcc").textContent = `${acc}%`;
+      document.getElementById("srsEn2ZhMastered").textContent = enOk;
+      document.getElementById("srsZh2EnMastered").textContent = zhOk;
+      renderGroupSelector();
+    }
+
+    function renderSrsTask() {
+      updateSrsStatsUI();
+      const quizCard = document.getElementById("srsQuizCard");
+      const groupBar = document.getElementById("vocabGroupBar");
+      const showQuiz = vocabFilter === "group" || vocabFilter === "review";
+      if (quizCard) quizCard.style.display = showQuiz ? "flex" : "none";
+      if (groupBar) groupBar.style.display = vocabFilter === "group" ? "flex" : "none";
+      if (!showQuiz) return;
+
+      if (!srsQueue.length) buildSrsQueue(false);
+
+      const promptEl = document.getElementById("srsPrompt");
+      const dirBadge = document.getElementById("srsDirBadge");
+      const unitBadge = document.getElementById("srsUnitBadge");
+      const taskBadge = document.getElementById("srsTaskTypeBadge");
+      const qLabel = document.getElementById("srsQueueLabel");
+      const streakRow = document.getElementById("srsStreakRow");
+      const recallActions = document.getElementById("srsRecallActions");
+      const nextActions = document.getElementById("srsNextActions");
+      const fbEl = document.getElementById("srsFeedback");
+
+      srsAwaitingNext = false;
+      fbEl.className = "srs-feedback";
+      fbEl.innerHTML = "";
+      nextActions.style.display = "none";
+
+      if (!srsQueue.length) {
+        srsCurrentTask = null;
+        promptEl.className = "srs-prompt zh-mode";
+        promptEl.textContent = vocabFilter === "review"
+          ? "🎉 快速复习队列已全部完成！"
+          : `🎉 第 ${(state.vocabGroupIndex || 0) + 1} 组已全部掌握！点上方「下一组」或「重刷本组」。`;
+        streakRow.innerHTML = "";
+        qLabel.textContent = "待练 0";
+        recallActions.style.display = "none";
+        return;
+      }
+
+      recallActions.style.display = "grid";
+      srsCurrentTask = srsQueue[0];
+      const entry = getAllWordEntries().find(w => w.key === srsCurrentTask.key);
+      if (!entry) { srsQueue.shift(); return renderSrsTask(); }
+      const rec = getSrsRec(entry);
+      const isEn2Zh = srsCurrentTask.dir === "en2zh";
+
+      dirBadge.textContent = isEn2Zh ? "英译汉 · 回想" : "汉译英 · 回想";
+      dirBadge.className = isEn2Zh ? "badge badge-blue" : "badge badge-amber";
+      unitBadge.textContent = entry.unit || "自定义";
+      taskBadge.textContent = vocabFilter === "review" ? "快速复习" : `第 ${(state.vocabGroupIndex || 0) + 1} 组`;
+      qLabel.textContent = `待练 ${srsQueue.length}`;
+
+      if (isEn2Zh) {
+        promptEl.className = "srs-prompt";
+        promptEl.textContent = entry.word;
+      } else {
+        promptEl.className = "srs-prompt zh-mode";
+        promptEl.textContent = entry.zh;
+      }
+
+      streakRow.innerHTML = `
+        <span class="badge ${rec.en2zh.mastered ? "badge-green" : "badge-gray"}">英→汉连对 ${rec.en2zh.streak}/${STREAK_TARGET}</span>
+        <span class="badge ${rec.zh2en.mastered ? "badge-green" : "badge-gray"}">汉→英连对 ${rec.zh2en.streak}/${STREAK_TARGET}</span>
+      `;
+    }
+
+    function applySrsResult(isOk) {
+      if (!srsCurrentTask || srsAwaitingNext) return;
+      const entry = getAllWordEntries().find(w => w.key === srsCurrentTask.key);
+      if (!entry) return;
+      const rec = getSrsRec(entry);
+      const dir = srsCurrentTask.dir;
+      const dStat = rec[dir];
+      const now = Date.now();
+
+      rec.lastAnsweredAt = now;
+      rec.totalAttempts++;
+      state.srsDailyStats.attempts++;
+
+      const fbEl = document.getElementById("srsFeedback");
+      const recallActions = document.getElementById("srsRecallActions");
+      const nextActions = document.getElementById("srsNextActions");
+      const stillForgotBtn = document.getElementById("btnSrsStillForgot");
+
+      if (isOk) {
+        dStat.ok++;
+        dStat.streak++;
+        state.srsDailyStats.correct++;
+
+        if (srsCurrentTask.isReview) {
+          dStat.level = Math.min(SRS_INTERVALS.length - 1, dStat.level + 1);
+          dStat.nextReviewAt = now + SRS_INTERVALS[dStat.level] * DAY_MS;
+          state.srsDailyStats.revDone++;
+        } else if (dStat.streak >= STREAK_TARGET) {
+          dStat.mastered = true;
+          dStat.level = 0;
+          dStat.nextReviewAt = now + SRS_INTERVALS[0] * DAY_MS;
+        } else {
+          const insertAt = Math.min(srsQueue.length, 3);
+          srsQueue.splice(insertAt, 0, { ...srsCurrentTask });
+        }
+
+        if (rec.isNew && rec.en2zh.mastered && rec.zh2en.mastered) {
+          rec.isNew = false;
+          rec.firstCompletedAt = now;
+          state.srsDailyStats.newDone++;
+        }
+
+        fbEl.className = "srs-feedback show ok";
+        fbEl.innerHTML = `<strong>${entry.word}</strong> — ${entry.zh}${entry.example ? `<br><span style="display:inline-block;margin-top:6px;">${entry.example}</span>${entry.exampleZh ? `<br><span style="font-size:13px;color:var(--text-muted);">${entry.exampleZh}</span>` : ""}` : ""}`;
+        stillForgotBtn.style.display = "inline-flex";
+      } else {
+        dStat.err++;
+        dStat.streak = 0;
+        rec.lastErrorAt = now;
+        state.srsDailyStats.errors++;
+        if (srsCurrentTask.isReview) {
+          dStat.level = Math.max(0, dStat.level - 1);
+          dStat.nextReviewAt = now + DAY_MS;
+        }
+        const insertAt = Math.min(srsQueue.length, 2 + Math.floor(Math.random() * 2));
+        srsQueue.splice(insertAt, 0, { ...srsCurrentTask });
+
+        fbEl.className = "srs-feedback show err";
+        fbEl.innerHTML = `<strong>${entry.word}</strong> — ${entry.zh}${entry.example ? `<br><span style="display:inline-block;margin-top:6px;">${entry.example}</span>${entry.exampleZh ? `<br><span style="font-size:13px;color:var(--text-muted);">${entry.exampleZh}</span>` : ""}` : ""}`;
+        stillForgotBtn.style.display = "none";
+      }
+
+      recallActions.style.display = "none";
+      nextActions.style.display = "grid";
+      nextActions.style.gridTemplateColumns = isOk ? "1fr 1.6fr" : "1fr";
+      srsAwaitingNext = true;
+      updateSrsStatsUI();
+      scheduleSave();
+    }
+
+    function markStillForgotAfterReveal() {
+      if (!srsCurrentTask || !srsAwaitingNext) return;
+      const entry = getAllWordEntries().find(w => w.key === srsCurrentTask.key);
+      if (!entry) return;
+      const rec = getSrsRec(entry);
+      const dStat = rec[srsCurrentTask.dir];
+      dStat.streak = 0;
+      dStat.err++;
+      dStat.mastered = false;
+      state.srsDailyStats.errors++;
+      const insertAt = Math.min(srsQueue.length, 2 + Math.floor(Math.random() * 2));
+      srsQueue.splice(insertAt, 0, { ...srsCurrentTask });
+      showToast("已改记为「忘记」，稍后重测");
+      srsQueue.shift();
+      renderSrsTask();
+      scheduleSave();
+    }
+
+    function renderVocabTab() {
+      renderSrsTask();
+      const listEl = document.getElementById("vocabListContainer");
+      const titleEl = document.getElementById("vocabListTitle");
+      const listCard = listEl.closest(".card");
+      const allEntries = getAllWordEntries();
+      const kw = vocabSearchTerm.trim().toLowerCase();
+
+      if (vocabFilter === "group" && !kw) {
+        if (listCard) listCard.style.display = "none";
+        return;
+      }
+      if (listCard) listCard.style.display = "block";
+
+      let shown = allEntries;
+      if (vocabFilter === "custom") {
+        shown = allEntries.filter(w => w.custom);
+        titleEl.textContent = `我的生词本（${shown.length} 词）`;
+      } else if (vocabFilter === "review") {
+        shown = allEntries.filter(w => {
+          const r = getSrsRec(w);
+          return r.en2zh.err + r.zh2en.err > 0;
+        });
+        titleEl.textContent = `快速复习 · 错题词表（${shown.length} 词）`;
+      } else {
+        titleEl.textContent = `全部单词（共 ${shown.length} 词）`;
+      }
+
+      if (kw) {
+        shown = allEntries.filter(w =>
+          `${w.word} ${w.zh} ${w.unit}`.toLowerCase().includes(kw)
+        );
+        titleEl.textContent = `搜索结果（${shown.length} 词）`;
+      }
+
+      if (!shown.length) {
+        listEl.innerHTML = '<div style="font-size:12.5px; color:var(--text-muted);">当前筛选下暂无单词。</div>';
+        return;
+      }
+      listEl.innerHTML = shown.map((w) => {
+        const r = getSrsRec(w);
+        const errs = r.en2zh.err + r.zh2en.err;
+        const done = r.en2zh.mastered && r.zh2en.mastered;
+        return `
+          <div class="vocab-list-item">
+            <div style="min-width:0;">
+              <div class="vocab-list-word">
+                ${w.word}
+                <span class="badge badge-gray">${w.unit || "自定义"}</span>
+                ${done ? '<span class="badge badge-green">已掌握</span>' : ""}
+                ${errs > 0 ? `<span class="badge badge-red">错${errs}次</span>` : ""}
+              </div>
+              <div class="vocab-list-zh">${w.zh || ""}</div>
+            </div>
+            ${w.custom ? `<button class="btn btn-sm btn-danger" data-del-custom="${w.key}">移除</button>` : ""}
+          </div>
+        `;
+      }).join("");
+      listEl.querySelectorAll("[data-del-custom]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const key = btn.dataset.delCustom;
+          state.customWords = state.customWords.filter(w => w.word.toLowerCase() !== key);
+          invalidateWordCache();
+          scheduleSave();
+          renderVocabTab();
+        });
+      });
+    }
+
+    document.getElementById("btnSrsKnow").addEventListener("click", () => applySrsResult(true));
+    document.getElementById("btnSrsForgot").addEventListener("click", () => applySrsResult(false));
+    document.getElementById("btnSrsStillForgot").addEventListener("click", markStillForgotAfterReveal);
+    document.getElementById("btnSrsNext").addEventListener("click", () => {
+      srsQueue.shift();
+      renderSrsTask();
+    });
+    document.getElementById("btnQuickReview").addEventListener("click", () => {
+      vocabFilter = "review";
+      document.querySelectorAll("#vocabFilterPills .pill").forEach(x => {
+        x.classList.toggle("active", x.dataset.vf === "review");
+      });
+      buildSrsQueue(false);
+      renderVocabTab();
+      showToast(`已生成快速复习队列（${srsQueue.length} 项）`);
+    });
+    document.getElementById("btnResetVocabGroup").addEventListener("click", () => {
+      vocabFilter = "group";
+      document.querySelectorAll("#vocabFilterPills .pill").forEach(x => {
+        x.classList.toggle("active", x.dataset.vf === "group");
+      });
+      buildSrsQueue(true);
+      renderVocabTab();
+      showToast(`已重置第 ${(state.vocabGroupIndex || 0) + 1} 组队列`);
+    });
+    document.getElementById("vocabGroupSelect").addEventListener("change", (e) => {
+      state.vocabGroupIndex = parseInt(e.target.value, 10) || 0;
+      srsQueue = [];
+      scheduleSave();
+      renderVocabTab();
+    });
+    document.getElementById("btnPrevGroup").addEventListener("click", () => {
+      if (state.vocabGroupIndex > 0) {
+        state.vocabGroupIndex--;
+        srsQueue = [];
+        scheduleSave();
+        renderVocabTab();
+      }
+    });
+    document.getElementById("btnNextGroup").addEventListener("click", () => {
+      if (state.vocabGroupIndex < getTotalGroups() - 1) {
+        state.vocabGroupIndex++;
+        srsQueue = [];
+        scheduleSave();
+        renderVocabTab();
+      }
+    });
+    document.getElementById("vocabSearchInput").addEventListener("input", (e) => {
+      vocabSearchTerm = e.target.value;
+      renderVocabTab();
+    });
+    document.getElementById("btnSrsInfo").addEventListener("click", () => {
+      if (!srsCurrentTask) return;
+      const entry = getAllWordEntries().find(w => w.key === srsCurrentTask.key);
+      if (!entry) return;
+      const r = getSrsRec(entry);
+      document.getElementById("wiTitle").textContent = entry.word;
+      document.getElementById("wiBody").innerHTML = `
+        <div><strong>中文释义：</strong>${entry.zh}</div>
+        <div><strong>所属单元：</strong>${entry.unit || "自定义"}</div>
+        <div><strong>英文例句：</strong>${entry.example || "暂无"}</div>
+        ${entry.exampleZh ? `<div><strong>例句翻译：</strong>${entry.exampleZh}</div>` : ""}
+        <div><strong>英译汉：</strong>连对 ${r.en2zh.streak} / 累计对 ${r.en2zh.ok} / 错 ${r.en2zh.err}</div>
+        <div><strong>汉译英：</strong>连对 ${r.zh2en.streak} / 累计对 ${r.zh2en.ok} / 错 ${r.zh2en.err}</div>
+      `;
+      document.getElementById("wordInfoModal").classList.add("show");
+    });
+    document.getElementById("wiClose").addEventListener("click", () => {
+      document.getElementById("wordInfoModal").classList.remove("show");
+    });
+
+    document.querySelectorAll("#vocabFilterPills .pill").forEach((p) => {
+      p.addEventListener("click", () => {
+        document.querySelectorAll("#vocabFilterPills .pill").forEach(x => x.classList.remove("active"));
+        p.classList.add("active");
+        vocabFilter = p.dataset.vf;
+        srsQueue = [];
+        renderVocabTab();
+      });
+    });
+
+    document.getElementById("btnAddCustomWord").addEventListener("click", () => {
+      const wInput = document.getElementById("customWordInput");
+      const zInput = document.getElementById("customZhInput");
+      const word = wInput.value.trim();
+      const zh = zInput.value.trim();
+      if (!word) return showToast("请输入要加入的英文单词");
+      const key = word.toLowerCase();
+      if (!state.customWords.some(w => w.word.toLowerCase() === key)) {
+        state.customWords.unshift({
+          key,
+          word,
+          zh: zh || "手动添加的生词",
+          example: "",
+          unit: "自定义",
+          custom: true
+        });
+        invalidateWordCache();
+      }
+      wInput.value = "";
+      zInput.value = "";
+      scheduleSave();
+      renderVocabTab();
+      showToast(`已加入生词本：${word}`);
+    });
+
+    (async function init() {
+      const saved = await loadPersistedState();
+      if (saved && typeof saved === "object") {
+        state = { ...state, ...saved };
+      }
+      syncSets();
+      renderQuizCard();
+      renderKnowledge();
+    })();
+  </script>
+</body>
+</html>
